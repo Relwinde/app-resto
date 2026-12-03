@@ -33,8 +33,33 @@ class Dashboard extends Component
 
     private const STATUTS_EN_COURS = ['en_attente', 'en_preparation', 'servie'];
 
+    /**
+     * Cartes du tableau de bord, dans l'ordre par défaut :
+     * id => [titre, permission, largeur par défaut (colonnes sur 12)].
+     */
+    public const WIDGETS = [
+        'ca'                  => ["Chiffre d'affaires", 'Voir Commandes', 3],
+        'ventes'              => ['Ventes encaissées', 'Voir Commandes', 3],
+        'panier'              => ['Panier moyen', 'Voir Commandes', 3],
+        'en-cours'            => ['Commandes en cours', 'Voir Commandes', 3],
+        'graph-ca'            => ["Graphique du chiffre d'affaires", 'Voir Commandes', 8],
+        'paiements'           => ['Paiements', 'Voir Commandes', 4],
+        'top-produits'        => ['Top 5 des produits', 'Voir Commandes', 6],
+        'dernieres-commandes' => ['Dernières commandes', 'Voir Commandes', 6],
+        'caisses'             => ['Caisses', 'Voir Journal Caisse', 6],
+        'depenses'            => ['Dépenses', 'Voir Dépenses', 3],
+        'pertes'              => ['Pertes', 'Voir Pertes', 3],
+        'produits-epuises'    => ['Produits épuisés', 'Voir Produits', 12],
+    ];
+
+    /** Largeurs permises (colonnes sur 12) et leur libellé. */
+    public const LARGEURS = [3 => '¼', 4 => '⅓', 6 => '½', 8 => '⅔', 12 => 'Plein'];
+
     #[Url]
     public string $periode = 'jour';
+
+    /** Mode personnalisation : poignées, largeurs et masquage visibles. */
+    public bool $personnaliser = false;
 
     public function render()
     {
@@ -44,17 +69,22 @@ class Dashboard extends Component
 
         [$debut, $fin, $precDebut, $precFin] = $this->intervalle();
 
-        $voirCommandes = Gate::allows('Voir Commandes');
+        $autorisees = collect($this->disposition())->filter(fn (array $carte) => $this->autorisee($carte['id']));
+        $cartes     = $autorisees->reject(fn (array $carte) => $carte['hidden'])->values();
+        $masquees   = $autorisees->filter(fn (array $carte) => $carte['hidden'])->values();
+
+        // On ne calcule un bloc que si une de ses cartes est affichée.
+        $affichee = fn (string ...$ids) => $cartes->contains(fn (array $carte) => in_array($carte['id'], $ids, true));
 
         $donnees = [
-            'ventes'             => $voirCommandes ? $this->ventes($debut, $fin, $precDebut, $precFin) : null,
-            'graphiques'         => $voirCommandes ? $this->graphiques($debut, $fin) : null,
-            'topProduits'        => $voirCommandes ? $this->topProduits($debut, $fin) : null,
-            'dernieresCommandes' => $voirCommandes ? $this->dernieresCommandes() : null,
-            'caisses'            => Gate::allows('Voir Journal Caisse') ? $this->caisses() : null,
-            'depenses'           => Gate::allows('Voir Dépenses') ? $this->depenses($debut, $fin) : null,
-            'pertes'             => Gate::allows('Voir Pertes') ? $this->pertes($debut, $fin) : null,
-            'produitsEpuises'    => Gate::allows('Voir Produits') ? $this->produitsEpuises() : null,
+            'ventes'             => $affichee('ca', 'ventes', 'panier', 'en-cours') ? $this->ventes($debut, $fin, $precDebut, $precFin) : null,
+            'graphiques'         => $affichee('graph-ca', 'paiements') ? $this->graphiques($debut, $fin) : null,
+            'topProduits'        => $affichee('top-produits') ? $this->topProduits($debut, $fin) : null,
+            'dernieresCommandes' => $affichee('dernieres-commandes') ? $this->dernieresCommandes() : null,
+            'caisses'            => $affichee('caisses') ? $this->caisses() : null,
+            'depenses'           => $affichee('depenses') ? $this->depenses($debut, $fin) : null,
+            'pertes'             => $affichee('pertes') ? $this->pertes($debut, $fin) : null,
+            'produitsEpuises'    => $affichee('produits-epuises') ? $this->produitsEpuises() : null,
         ];
 
         $sousTitre = $this->periode === 'jour'
@@ -67,10 +97,117 @@ class Dashboard extends Component
                 'subtitle'    => $sousTitre,
                 'breadcrumbs' => [['label' => 'Accueil']],
             ],
-            'periodes'    => self::PERIODES,
-            'comparaison' => self::COMPARAISONS[$this->periode],
-            'aucunBloc'   => collect($donnees)->every(fn ($bloc) => $bloc === null),
+            'periodes'       => self::PERIODES,
+            'comparaison'    => self::COMPARAISONS[$this->periode],
+            'cartes'         => $cartes,
+            'masquees'       => $masquees,
+            'aucunBloc'      => $autorisees->isEmpty(),
+            'toutesMasquees' => $autorisees->isNotEmpty() && $cartes->isEmpty(),
         ])->layout('components.layouts.app', ['title' => 'Accueil']);
+    }
+
+    // ------------------------------------------------------------------
+    // Disposition des cartes (mémorisée par utilisateur)
+    // ------------------------------------------------------------------
+
+    /** Nouvel ordre des cartes affichées, envoyé par le glisser-déposer. */
+    public function reordonner(array $ids): void
+    {
+        $disposition = $this->disposition();
+
+        $nouvelle = [];
+        foreach ($ids as $id) {
+            if (is_string($id) && $this->autorisee($id) && ! $disposition[$id]['hidden']) {
+                $nouvelle[$id] = $disposition[$id];
+            }
+        }
+        // Cartes masquées, non autorisées ou absentes de la liste : ordre relatif conservé, à la suite.
+        $this->enregistrer($nouvelle + $disposition);
+    }
+
+    public function largeur(string $id, int $largeur): void
+    {
+        if (! $this->autorisee($id) || ! array_key_exists($largeur, self::LARGEURS)) {
+            return;
+        }
+
+        $disposition = $this->disposition();
+        $disposition[$id]['w'] = $largeur;
+        $this->enregistrer($disposition);
+    }
+
+    public function masquer(string $id): void
+    {
+        if (! $this->autorisee($id)) {
+            return;
+        }
+
+        $disposition = $this->disposition();
+        $disposition[$id]['hidden'] = true;
+        $this->enregistrer($disposition);
+    }
+
+    /** Réaffiche une carte masquée, en fin de grille. */
+    public function afficher(string $id): void
+    {
+        if (! $this->autorisee($id)) {
+            return;
+        }
+
+        $disposition = $this->disposition();
+        $carte = $disposition[$id];
+        unset($disposition[$id]);
+        $carte['hidden'] = false;
+        $disposition[$id] = $carte;
+        $this->enregistrer($disposition);
+    }
+
+    public function reinitialiser(): void
+    {
+        auth()->user()->forceFill(['dashboard_layout' => null])->save();
+    }
+
+    /**
+     * Disposition de l'utilisateur, indexée par id et dans l'ordre d'affichage.
+     * Tolère des données anciennes ou corrompues : ids inconnus ou en double ignorés,
+     * largeurs invalides ramenées à la valeur par défaut, cartes manquantes ajoutées à la fin.
+     *
+     * @return array<string, array{id: string, w: int, hidden: bool}>
+     */
+    private function disposition(): array
+    {
+        $enregistree = auth()->user()?->dashboard_layout;
+        $disposition = [];
+
+        foreach (is_array($enregistree) ? $enregistree : [] as $entree) {
+            $id = is_array($entree) ? ($entree['id'] ?? null) : null;
+            if (! is_string($id) || ! isset(self::WIDGETS[$id]) || isset($disposition[$id])) {
+                continue;
+            }
+
+            $largeur = (int) ($entree['w'] ?? 0);
+            $disposition[$id] = [
+                'id'     => $id,
+                'w'      => array_key_exists($largeur, self::LARGEURS) ? $largeur : self::WIDGETS[$id][2],
+                'hidden' => (bool) ($entree['hidden'] ?? false),
+            ];
+        }
+
+        foreach (self::WIDGETS as $id => [, , $largeur]) {
+            $disposition[$id] ??= ['id' => $id, 'w' => $largeur, 'hidden' => false];
+        }
+
+        return $disposition;
+    }
+
+    private function enregistrer(array $disposition): void
+    {
+        auth()->user()->forceFill(['dashboard_layout' => array_values($disposition)])->save();
+    }
+
+    private function autorisee(string $id): bool
+    {
+        return isset(self::WIDGETS[$id]) && Gate::allows(self::WIDGETS[$id][1]);
     }
 
     /**
