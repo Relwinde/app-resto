@@ -1,7 +1,7 @@
 <div class="block block-rounded">
     <div class="block-header block-header-default">
         <h3 class="block-title">
-            Chiffre d'affaires <small>{{ $periode === 'jour' ? 'par heure' : 'par jour' }}</small>
+            Chiffre d'affaires <small>par {{ $graphiques['unite'] }}</small>
         </h3>
     </div>
     <div class="block-content block-content-full">

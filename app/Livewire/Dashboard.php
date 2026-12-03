@@ -26,6 +26,7 @@ class Dashboard extends Component
         '7j'   => '7 jours',
         '30j'  => '30 jours',
         'mois' => 'Ce mois',
+        'annee' => 'Cette année',
     ];
 
     private const COMPARAISONS = [
@@ -33,6 +34,7 @@ class Dashboard extends Component
         '7j'   => 'vs 7 j précédents',
         '30j'  => 'vs 30 j précédents',
         'mois' => 'vs mois précédent',
+        'annee' => 'vs même période N-1',
     ];
 
     private const STATUTS_EN_COURS = ['en_attente', 'en_preparation', 'servie'];
@@ -230,6 +232,7 @@ class Dashboard extends Component
             '7j'    => [$fin->startOfDay()->subDays(6), fn (CarbonImmutable $d) => $d->subDays(7)],
             '30j'   => [$fin->startOfDay()->subDays(29), fn (CarbonImmutable $d) => $d->subDays(30)],
             'mois'  => [$fin->startOfMonth(), fn (CarbonImmutable $d) => $d->subMonthNoOverflow()],
+            'annee' => [$fin->startOfYear(), fn (CarbonImmutable $d) => $d->subYearNoOverflow()],
             default => [$fin->startOfDay(), fn (CarbonImmutable $d) => $d->subDay()],
         };
 
@@ -287,20 +290,36 @@ class Dashboard extends Component
 
     private function graphiques(CarbonImmutable $debut, CarbonImmutable $fin): array
     {
-        $parHeure = $this->periode === 'jour';
+        // Unité du graphique : par heure sur une journée, par mois sur l'année, par jour sinon.
+        $unite = match ($this->periode) {
+            'jour'  => 'heure',
+            'annee' => 'mois',
+            default => 'jour',
+        };
+
+        $cle = match ($unite) {
+            'heure' => 'HOUR(created_at)',
+            'mois'  => "DATE_FORMAT(created_at, '%Y-%m')",
+            default => 'DATE(created_at)',
+        };
 
         $totaux = $this->encaissements($debut, $fin)
             ->toBase()
-            ->selectRaw(($parHeure ? 'HOUR(created_at)' : 'DATE(created_at)').' as cle, SUM(montant) as total')
+            ->selectRaw($cle.' as cle, SUM(montant) as total')
             ->groupBy('cle')
             ->pluck('total', 'cle');
 
         $labels  = [];
         $valeurs = [];
-        if ($parHeure) {
+        if ($unite === 'heure') {
             for ($h = 0; $h <= $fin->hour; $h++) {
                 $labels[]  = sprintf('%02dh', $h);
                 $valeurs[] = (float) ($totaux[$h] ?? 0);
+            }
+        } elseif ($unite === 'mois') {
+            for ($mois = $debut->startOfMonth(); $mois->lte($fin); $mois = $mois->addMonthNoOverflow()) {
+                $labels[]  = ucfirst($mois->locale('fr')->translatedFormat('M'));
+                $valeurs[] = (float) ($totaux[$mois->format('Y-m')] ?? 0);
             }
         } else {
             for ($jour = $debut; $jour->lte($fin); $jour = $jour->addDay()) {
@@ -316,6 +335,7 @@ class Dashboard extends Component
             ->pluck('total', 'mode_paiement');
 
         return [
+            'unite'     => $unite,
             'labels'    => $labels,
             'valeurs'   => $valeurs,
             'paiements' => [
