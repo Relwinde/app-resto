@@ -1,4 +1,20 @@
 <div>
+    <style>
+        /* Bootstrap 4 (OneUI) n'a pas les utilitaires gap-* : on leur donne leur effet ici. */
+        .gap-1 { gap: .25rem; }
+        .gap-2 { gap: .5rem; }
+        .gap-3 { gap: 1rem; }
+
+        /* Commandes en cours : autant de cartes par ligne que la largeur le permet (300 px minimum). */
+        .caisse-commandes {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 1rem;
+        }
+        .caisse-commandes .commande-actions .btn-action { flex: 1 1 auto; white-space: nowrap; }
+        .caisse-commandes .min-w-0 { min-width: 0; }
+    </style>
+
     @include('partials.pages.header', ['pageHeader' => $pageHeader])
 
     <div class="content">
@@ -158,7 +174,7 @@
                             </div>
                         </div>
                     @else
-                        <div class="row row-deck">
+                        <div class="caisse-commandes mb-4">
                             @foreach ($commandes as $commande)
                                 @php
                                     $badgeClass = match($commande->statut) {
@@ -183,27 +199,27 @@
                                         default          => $commande->statut,
                                     };
                                 @endphp
-                                <div class="col-sm-6 col-xl-4 mb-4">
-                                    <div class="block block-rounded h-100 mb-0"
+                                <div wire:key="commande-{{ $commande->id }}">
+                                    <div class="block block-rounded h-100 mb-0 d-flex flex-column"
                                         style="border-top: 3px solid {{ $borderColor }};">
-                                        <div class="block-content pt-3 pb-0">
+                                        <div class="block-content pt-3 pb-0 flex-grow-1">
 
                                             {{-- En-tête --}}
-                                            <div class="d-flex justify-content-between align-items-start mb-2">
-                                                <div>
-                                                    <span class="font-w700 text-dark">{{ $commande->numero }}</span>
-                                                    <span class="badge {{ $badgeClass }} ml-2">{{ $libelleStatut }}</span>
+                                            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                                                <div class="min-w-0">
+                                                    <div class="font-w700 text-dark text-truncate" title="{{ $commande->numero }}">{{ $commande->numero }}</div>
+                                                    <span class="badge {{ $badgeClass }}">{{ $libelleStatut }}</span>
                                                 </div>
-                                                <small class="text-muted"
+                                                <small class="text-muted text-nowrap"
                                                     title="{{ $commande->created_at->format('d/m/Y H:i:s') }}">
-                                                    {{ $commande->created_at->diffForHumans() }}
+                                                    {{ $commande->created_at->locale('fr')->diffForHumans() }}
                                                 </small>
                                             </div>
 
                                             {{-- Table / client / serveur --}}
                                             <div class="mb-2 font-size-sm">
                                                 @if ($commande->table_numero || $commande->client_nom)
-                                                    <div>
+                                                    <div class="text-truncate">
                                                         @if ($commande->table_numero)
                                                             <i class="fa fa-utensils text-muted mr-1"></i>
                                                             <span>Table {{ $commande->table_numero }}</span>
@@ -213,11 +229,9 @@
                                                         @endif
                                                     </div>
                                                 @endif
-                                                <div class="text-muted">
-                                                    <i class="fa fa-user mr-1"></i>{{ $commande->user->name }}
-                                                    <span class="ml-2">
-                                                        <i class="fa fa-clock mr-1"></i>{{ $commande->created_at->format('H:i') }}
-                                                    </span>
+                                                <div class="d-flex justify-content-between gap-2 text-muted">
+                                                    <span class="text-truncate"><i class="fa fa-user mr-1"></i>{{ $commande->user->name }}</span>
+                                                    <span class="text-nowrap"><i class="fa fa-clock mr-1"></i>{{ $commande->created_at->format('H:i') }}</span>
                                                 </div>
                                             </div>
 
@@ -225,20 +239,20 @@
                                             <div class="mb-3">
                                                 <ul class="list-unstyled mb-0 font-size-sm">
                                                     @foreach ($commande->items as $item)
-                                                        <li class="d-flex justify-content-between py-1 border-bottom">
-                                                            <span>
-                                                                <span class="badge badge-secondary mr-1">×{{ (int) $item->quantite }}</span>
-                                                                {{ $item->produit?->name ?? '—' }}
+                                                        <li class="d-flex justify-content-between align-items-start gap-2 py-1 border-bottom">
+                                                            <span class="d-flex align-items-start min-w-0">
+                                                                <span class="badge badge-secondary mr-1 mt-1">×{{ (int) $item->quantite }}</span>
+                                                                <span>{{ $item->produit?->name ?? '—' }}</span>
                                                             </span>
-                                                            <span class="text-muted font-size-xs">
+                                                            <span class="text-muted text-nowrap">
                                                                 {{ number_format($item->sous_total, 0, ',', ' ') }}
                                                             </span>
                                                         </li>
                                                     @endforeach
                                                 </ul>
-                                                <div class="d-flex justify-content-between mt-2 font-w700">
+                                                <div class="d-flex justify-content-between align-items-baseline mt-2 font-w700">
                                                     <span>Total</span>
-                                                    <span class="text-success">
+                                                    <span class="text-success font-size-lg text-nowrap">
                                                         {{ number_format($commande->montant_total, 0, ',', ' ') }} FCFA
                                                     </span>
                                                 </div>
@@ -248,19 +262,19 @@
 
                                         {{-- Actions --}}
                                         <div class="block-content block-content-full pt-0">
-                                            <div class="d-flex flex-wrap gap-1">
+                                            <div class="commande-actions d-flex flex-wrap gap-1">
 
                                                 @can('Changer Statut Commande')
                                                     @if ($commande->statut === 'en_attente')
                                                         <button type="button"
                                                             wire:click="changerStatut({{ $commande->id }}, 'en_preparation')"
-                                                            class="btn btn-sm btn-alt-info flex-grow-1">
+                                                            class="btn btn-sm btn-alt-info btn-action">
                                                             <i class="fa fa-fw fa-fire"></i> En préparation
                                                         </button>
                                                     @elseif ($commande->statut === 'en_preparation')
                                                         <button type="button"
                                                             wire:click="changerStatut({{ $commande->id }}, 'servie')"
-                                                            class="btn btn-sm btn-alt-primary flex-grow-1">
+                                                            class="btn btn-sm btn-alt-primary btn-action">
                                                             <i class="fa fa-fw fa-check-circle"></i> Servie
                                                         </button>
                                                     @endif
@@ -271,7 +285,7 @@
                                                         @if ($sessionActive)
                                                             <button type="button"
                                                                 wire:click="$dispatch('openModal', { component: 'caisses.modals.encaisser-commande', arguments: { commande: {{ $commande->id }} } })"
-                                                                class="btn btn-sm btn-success flex-grow-1">
+                                                                class="btn btn-sm btn-success btn-action">
                                                                 <i class="fa fa-fw fa-money-bill-wave"></i> Encaisser
                                                             </button>
                                                         @endif
