@@ -25,8 +25,14 @@ class EditRole extends ModalComponent
             'Commandes'          => ['Voir Commandes', 'Voir Détail Commande', 'Annuler Commande'],
             'Journal'            => ['Voir Journal Caisse'],
             'Dépenses'           => ['Voir Dépenses', 'Créer Dépense', 'Modifier Dépense', 'Soumettre Dépense', 'Valider Dépense', 'Payer Dépense', 'Supprimer Dépense'],
+            'Personnel : employés'  => ['Voir Personnel', 'Créer Employé', 'Modifier Employé', 'Supprimer Employé'],
+            'Personnel : présences' => ['Gérer Présences'],
+            'Personnel : congés'    => ['Voir Congés', 'Demander Congé', 'Traiter Congé'],
+            'Personnel : avances'   => ['Gérer Avances'],
+            'Personnel : paies'     => ['Voir Paies', 'Préparer Paie', 'Valider Paie', 'Payer Paie'],
             'Utilisateurs'       => ['Voir Utilisateurs', 'Créer Utilisateur', 'Modifier Utilisateur', 'Supprimer Utilisateur'],
             'Rôles'              => ['Voir Rôles', 'Créer Rôle', 'Modifier Rôle'],
+            'Paramètres'         => ['Gérer Paramètres'],
         ];
     }
 
