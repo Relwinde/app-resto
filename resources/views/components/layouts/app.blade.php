@@ -60,6 +60,28 @@
     <script src="{{ asset('assets/js/plugins/chart.js/Chart.min.js') }}" data-navigate-once></script>
     <script src="{{ asset('assets/js/plugins/sortablejs/Sortable.min.js') }}" data-navigate-once></script>
     @livewireScripts
+    <script data-navigate-once>
+        // wire:navigate remplace le menu latéral à chaque page : on garde sa position de défilement,
+        // sinon il remonte en haut quand on clique sur un élément du bas du menu.
+        (() => {
+            const zone = () => document.querySelector('#sidebar .simplebar-content-wrapper')
+                || document.querySelector('#sidebar .js-sidebar-scroll')
+                || document.querySelector('#sidebar');
+            let position = 0;
+
+            document.addEventListener('livewire:navigating', () => {
+                position = zone()?.scrollTop ?? 0;
+            });
+
+            document.addEventListener('livewire:navigated', () => {
+                const restaurer = () => { const el = zone(); if (el) el.scrollTop = position; };
+                // Les scripts OneUI recréent la zone de défilement (SimpleBar) après le remplacement.
+                restaurer();
+                requestAnimationFrame(restaurer);
+                setTimeout(restaurer, 60);
+            });
+        })();
+    </script>
     @livewire('wire-elements-modal')
     @stack('js')
     <script>
