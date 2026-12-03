@@ -1,0 +1,132 @@
+<?php
+
+namespace App\Livewire\Parametres;
+
+use App\Models\Boutique as BoutiqueModel;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
+use Livewire\Component;
+use Livewire\WithFileUploads;
+
+class Boutique extends Component
+{
+    use WithFileUploads;
+
+    public string $nom          = '';
+    public string $slogan       = '';
+    public string $adresse      = '';
+    public string $ville        = '';
+    public string $telephone    = '';
+    public string $telephone_2  = '';
+    public string $email        = '';
+    public string $ifu          = '';
+    public string $rccm         = '';
+    public string $message_recu = '';
+
+    public $logo = null;
+
+    public function mount(): void
+    {
+        Gate::authorize('Gérer Paramètres');
+
+        $boutique = BoutiqueModel::current();
+        foreach ($boutique->getFillable() as $champ) {
+            $this->{$champ} = (string) ($boutique->{$champ} ?? '');
+        }
+    }
+
+    public function save(): void
+    {
+        Gate::authorize('Gérer Paramètres');
+
+        $this->validate(
+            [
+                'nom'          => ['required', 'string', 'max:150'],
+                'slogan'       => ['nullable', 'string', 'max:255'],
+                'adresse'      => ['nullable', 'string', 'max:255'],
+                'ville'        => ['nullable', 'string', 'max:255'],
+                'telephone'    => ['nullable', 'string', 'max:50'],
+                'telephone_2'  => ['nullable', 'string', 'max:50'],
+                'email'        => ['nullable', 'email', 'max:255'],
+                'ifu'          => ['nullable', 'string', 'max:100'],
+                'rccm'         => ['nullable', 'string', 'max:100'],
+                'message_recu' => ['nullable', 'string', 'max:255'],
+                'logo'         => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:1024'],
+            ],
+            [
+                'nom.required' => 'Le nom de la boutique est obligatoire.',
+                'nom.max'      => 'Le nom ne doit pas dépasser 150 caractères.',
+                'email.email'  => "L'adresse e-mail n'est pas valide.",
+                'logo.image'   => 'Le logo doit être une image.',
+                'logo.mimes'   => 'Le logo doit être au format PNG, JPG ou WEBP.',
+                'logo.max'     => 'Le logo ne doit pas dépasser 1 Mo.',
+                '*.max'        => 'Ce champ est trop long.',
+            ]
+        );
+
+        $boutique = $this->boutique();
+
+        $data = [];
+        foreach ($boutique->getFillable() as $champ) {
+            $valeur = trim($this->{$champ});
+            $data[$champ] = $valeur === '' ? null : $valeur;
+        }
+        $boutique->fill($data);
+
+        if ($this->logo) {
+            $this->supprimerFichierLogo($boutique);
+            $boutique->logo_path = $this->logo->storeAs(
+                'boutique',
+                'logo-'.now()->timestamp.'.'.$this->logo->extension(),
+                'local'
+            );
+            $this->logo = null;
+        }
+
+        $boutique->save();
+
+        $this->dispatch('notify', message: 'Paramètres enregistrés.', type: 'success');
+    }
+
+    public function supprimerLogo(): void
+    {
+        Gate::authorize('Gérer Paramètres');
+
+        $boutique = $this->boutique();
+        $this->supprimerFichierLogo($boutique);
+        $boutique->logo_path = null;
+        $boutique->save();
+
+        $this->dispatch('notify', message: 'Logo retiré.', type: 'success');
+    }
+
+    public function render()
+    {
+        $pageHeader = [
+            'title'       => 'Paramètres',
+            'subtitle'    => 'Identité de la boutique',
+            'breadcrumbs' => [
+                ['label' => 'Accueil', 'url' => route('dashboard')],
+                ['label' => 'Paramètres'],
+            ],
+        ];
+
+        return view('livewire.parametres.boutique', [
+            'pageHeader' => $pageHeader,
+            'logoUrl'    => $this->boutique()->logo_url,
+        ])->layout('components.layouts.app', ['title' => 'Paramètres']);
+    }
+
+    /** Ligne de la boutique relue en base (current() est mémorisé pour la requête). */
+    private function boutique(): BoutiqueModel
+    {
+        return BoutiqueModel::query()->first() ?? new BoutiqueModel(BoutiqueModel::DEFAUTS);
+    }
+
+    private function supprimerFichierLogo(BoutiqueModel $boutique): void
+    {
+        if ($boutique->logo_path) {
+            Storage::disk('local')->delete($boutique->logo_path);
+        }
+    }
+}

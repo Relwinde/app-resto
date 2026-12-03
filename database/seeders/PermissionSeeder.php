@@ -38,6 +38,14 @@ class PermissionSeeder extends Seeder
             'Voir Utilisateurs', 'Créer Utilisateur', 'Modifier Utilisateur', 'Supprimer Utilisateur',
             // Rôles
             'Voir Rôles', 'Créer Rôle', 'Modifier Rôle',
+            // Paramètres
+            'Gérer Paramètres',
+            // Personnel
+            'Voir Personnel', 'Créer Employé', 'Modifier Employé', 'Supprimer Employé',
+            'Gérer Présences',
+            'Voir Congés', 'Demander Congé', 'Traiter Congé',
+            'Gérer Avances',
+            'Voir Paies', 'Préparer Paie', 'Valider Paie', 'Payer Paie',
         ];
 
         foreach ($permissions as $perm) {

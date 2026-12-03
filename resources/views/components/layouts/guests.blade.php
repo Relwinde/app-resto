@@ -5,9 +5,9 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, shrink-to-fit=no">
 
-    <title>Connexion - Le Sénévé</title>
+    <title>Connexion - {{ $boutique->nom }}</title>
 
-    <meta name="description" content="Page de connexion - Le Sénévé">
+    <meta name="description" content="Page de connexion - {{ $boutique->nom }}">
     <meta name="author" content="Relwindé">
 
     <!-- Icons -->

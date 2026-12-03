@@ -5,9 +5,9 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, shrink-to-fit=no">
 
-    <title>Le Sénévé ● {{ $title ?? 'Dashboard' }}</title>
+    <title>{{ $boutique->nom }} ● {{ $title ?? 'Dashboard' }}</title>
 
-    <meta name="description" content="Le Sénévé - Application de gestion">
+    <meta name="description" content="{{ $boutique->nom }} - Application de gestion">
     <meta name="author" content="Relwindé">
     <meta name="robots" content="noindex, nofollow">
 
@@ -57,6 +57,8 @@
 
     @include('partials.scripts')
     <script src="{{ asset('assets/js/plugins/bootstrap-notify/bootstrap-notify.min.js') }}"></script>
+    <script src="{{ asset('assets/js/plugins/chart.js/Chart.min.js') }}" data-navigate-once></script>
+    <script src="{{ asset('assets/js/plugins/sortablejs/Sortable.min.js') }}" data-navigate-once></script>
     @livewireScripts
     @livewire('wire-elements-modal')
     @stack('js')

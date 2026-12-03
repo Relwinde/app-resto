@@ -32,6 +32,29 @@
             margin-bottom: 2px;
         }
 
+        .shop-logo {
+            text-align: center;
+            margin-bottom: 4px;
+        }
+
+        .shop-logo img {
+            max-height: 20mm;
+            max-width: 100%;
+        }
+
+        .shop-slogan {
+            text-align: center;
+            font-size: 11px;
+            margin-bottom: 2px;
+        }
+
+        .shop-info {
+            text-align: center;
+            font-size: 10px;
+            line-height: 1.35;
+            margin-bottom: 4px;
+        }
+
         .receipt-subtitle {
             text-align: center;
             font-size: 10px;
@@ -109,13 +132,38 @@
                 width: 100%;
                 padding: 2mm 2mm;
             }
+            .shop-logo img { filter: grayscale(100%); }
         }
     </style>
 </head>
 <body>
 <div class="receipt">
 
-    <div class="restaurant-name">{{ config('app.name') }}</div>
+    @if ($boutique->logo_url)
+        <div class="shop-logo"><img src="{{ $boutique->logo_url }}" alt="{{ $boutique->nom }}"></div>
+    @endif
+    <div class="restaurant-name">{{ $boutique->nom }}</div>
+    @if ($boutique->slogan)
+        <div class="shop-slogan">{{ $boutique->slogan }}</div>
+    @endif
+
+    @php
+        $lieu = collect([$boutique->adresse, $boutique->ville])->filter()->implode(', ');
+        $telephones = collect([$boutique->telephone, $boutique->telephone_2])->filter()->implode(' / ');
+        $mentions = collect([
+            $boutique->ifu ? 'IFU : '.$boutique->ifu : null,
+            $boutique->rccm ? 'RCCM : '.$boutique->rccm : null,
+        ])->filter();
+    @endphp
+    @if ($lieu || $telephones || $boutique->email || $mentions->isNotEmpty())
+        <div class="shop-info">
+            @if ($lieu) <div>{{ $lieu }}</div> @endif
+            @if ($telephones) <div>Tél : {{ $telephones }}</div> @endif
+            @if ($boutique->email) <div>{{ $boutique->email }}</div> @endif
+            @foreach ($mentions as $mention) <div>{{ $mention }}</div> @endforeach
+        </div>
+    @endif
+
     <div class="receipt-subtitle">REÇU DE CAISSE</div>
 
     @php
@@ -223,13 +271,14 @@
     <hr class="divider">
 
     <div class="receipt-footer">
-        Merci de votre visite !<br>
+        {{ $boutique->message_recu ?: 'Merci de votre visite !' }}<br>
         Imprimé le {{ now()->format('d/m/Y H:i') }}
     </div>
 
 </div>
 <script>
-    window.addEventListener('DOMContentLoaded', function () {
+    // « load » attend les images (logo) avant d'imprimer.
+    window.addEventListener('load', function () {
         window.print();
         window.onafterprint = function () {
             window.close();
