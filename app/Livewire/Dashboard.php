@@ -5,9 +5,13 @@ namespace App\Livewire;
 use App\Models\Caisse;
 use App\Models\Commande;
 use App\Models\CommandeProduit;
+use App\Models\Conge;
 use App\Models\Depense;
+use App\Models\Employe;
 use App\Models\MouvementCaisse;
+use App\Models\Paie;
 use App\Models\Perte;
+use App\Models\Presence;
 use App\Models\Product;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -50,6 +54,7 @@ class Dashboard extends Component
         'depenses'            => ['Dépenses', 'Voir Dépenses', 3],
         'pertes'              => ['Pertes', 'Voir Pertes', 3],
         'produits-epuises'    => ['Produits épuisés', 'Voir Produits', 12],
+        'personnel'           => ['Personnel', 'Voir Personnel', 4],
     ];
 
     /** Largeurs permises (colonnes sur 12) et leur libellé. */
@@ -85,6 +90,7 @@ class Dashboard extends Component
             'depenses'           => $affichee('depenses') ? $this->depenses($debut, $fin) : null,
             'pertes'             => $affichee('pertes') ? $this->pertes($debut, $fin) : null,
             'produitsEpuises'    => $affichee('produits-epuises') ? $this->produitsEpuises() : null,
+            'personnel'          => $affichee('personnel') ? $this->personnel() : null,
         ];
 
         $sousTitre = $this->periode === 'jour'
@@ -383,6 +389,24 @@ class Dashboard extends Component
             ->first();
 
         return ['nb' => (int) $ligne->nb, 'total' => (float) $ligne->total];
+    }
+
+    /** Personnel à l'instant : présents aujourd'hui, congés à traiter, paies validées à payer. */
+    private function personnel(): array
+    {
+        $aPayer = Paie::query()
+            ->where('statut', 'validee')
+            ->toBase()
+            ->selectRaw('COUNT(*) as nb, COALESCE(SUM(net_a_payer), 0) as total')
+            ->first();
+
+        return [
+            'actifs'        => Employe::actifs()->count(),
+            'presents'      => Presence::whereDate('date', today())->whereIn('statut', ['present', 'demi'])
+                ->whereHas('employe', fn ($q) => $q->where('statut', 'actif'))->count(),
+            'congesAttente' => Conge::where('statut', 'en_attente')->count(),
+            'aPayer'        => ['nb' => (int) $aPayer->nb, 'total' => (float) $aPayer->total],
+        ];
     }
 
     /** Produits suivis en stock dont le stock (même règle que Product::stock_actuel) est ≤ 0. */

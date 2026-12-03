@@ -20,6 +20,8 @@ use App\Livewire\Utilisateurs\Utilisateurs;
 use App\Livewire\Roles\Roles;
 use App\Livewire\Parametres\Boutique as ParametresBoutique;
 use App\Models\Boutique;
+use App\Models\Employe;
+use App\Livewire\Personnel;
 
 Route::get('/', fn() => redirect()->route('dashboard'));
 Route::get('/dashboard', Dashboard::class)->name('dashboard')->middleware('auth');
@@ -42,6 +44,17 @@ Route::get('/utilisateurs', Utilisateurs::class)->name('utilisateurs')->middlewa
 Route::get('/roles', Roles::class)->name('roles')->middleware('auth');
 Route::get('/parametres/boutique', ParametresBoutique::class)->name('parametres.boutique')->middleware('auth');
 
+// Personnel
+Route::middleware('auth')->prefix('personnel')->name('personnel.')->group(function () {
+    Route::get('/employes', Personnel\Employes::class)->name('employes');
+    Route::get('/employes/{employe}', Personnel\FicheEmploye::class)->name('employes.fiche');
+    Route::get('/presences', Personnel\Presences::class)->name('presences');
+    Route::get('/conges', Personnel\Conges::class)->name('conges');
+    Route::get('/avances', Personnel\Avances::class)->name('avances');
+    Route::get('/paies', Personnel\Paies::class)->name('paies');
+    Route::get('/paies/{paie}', Personnel\DetailPaie::class)->name('paies.detail');
+});
+
 // Logo de la boutique : public, car affiché sur la page de connexion.
 Route::get('/boutique/logo', function () {
     $path = Boutique::current()->logo_path;
@@ -51,6 +64,10 @@ Route::get('/boutique/logo', function () {
     ]);
 })->name('boutique.logo');
 Route::get('/files/{file}', function (File $file) {
+    // Documents du personnel (contrat, pièce d'identité) : réservés à qui peut voir le personnel.
+    if ($file->fileable_type === Employe::class) {
+        Gate::authorize('Voir Personnel');
+    }
     abort_unless(Storage::disk('local')->exists($file->path), 404);
     return Storage::disk('local')->download($file->path, $file->original_name);
 })->name('files.download')->middleware('auth');

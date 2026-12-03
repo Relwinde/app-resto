@@ -116,6 +116,30 @@
             @endcan
             @endcanany
 
+            @canany(['Voir Personnel', 'Gérer Présences', 'Voir Congés', 'Gérer Avances', 'Voir Paies'])
+            <!-- PERSONNEL -->
+            <li class="nav-main-heading">Personnel</li>
+            @php
+                $entreesPersonnel = [
+                    ['Voir Personnel', 'personnel.employes', 'personnel.employes*', 'fa fa-id-badge', 'Employés'],
+                    ['Gérer Présences', 'personnel.presences', 'personnel.presences', 'fa fa-calendar-check', 'Présences'],
+                    ['Voir Congés', 'personnel.conges', 'personnel.conges', 'fa fa-umbrella-beach', 'Congés'],
+                    ['Gérer Avances', 'personnel.avances', 'personnel.avances', 'fa fa-hand-holding-usd', 'Avances'],
+                    ['Voir Paies', 'personnel.paies', 'personnel.paies*', 'fa fa-money-check-alt', 'Paies'],
+                ];
+            @endphp
+            @foreach ($entreesPersonnel as [$permission, $route, $motif, $icone, $libelle])
+                @can($permission)
+                <li class="nav-main-item">
+                    <a class="nav-main-link {{ request()->routeIs($motif) ? 'active' : '' }}" href="{{ route($route) }}" wire:navigate>
+                        <i class="nav-main-link-icon {{ $icone }}"></i>
+                        <span class="nav-main-link-name">{{ $libelle }}</span>
+                    </a>
+                </li>
+                @endcan
+            @endforeach
+            @endcanany
+
             @canany(['Voir Utilisateurs', 'Voir Rôles', 'Gérer Paramètres'])
             <!-- ADMINISTRATION -->
             <li class="nav-main-heading">Administration</li>
