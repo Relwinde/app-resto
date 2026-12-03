@@ -10,14 +10,18 @@
                             <!-- Header -->
                             <div class="text-center">
                                 <p class="mb-2">
-                                    <i class="fa fa-2x fa-circle-notch text-primary"></i>
+                                    @if ($boutique->logo_url)
+                                        <img src="{{ $boutique->logo_url }}" alt="{{ $boutique->nom }}" style="max-height: 80px; max-width: 200px;">
+                                    @else
+                                        <i class="fa fa-2x fa-circle-notch text-primary"></i>
+                                    @endif
                                 </p>
                                 <h1 class="h4 mb-1">Se connecter</h1>
                                 @error('loginFailed')
                                     <div class="alert alert-danger mt-2">{{ $message }}</div>
                                 @enderror
                                 <h2 class="h6 font-w400 text-muted mb-3">
-                                    Bienvenue sur Restaurant Le Sénévé, veuillez vous connecter
+                                    Bienvenue sur {{ $boutique->nom_complet }}, veuillez vous connecter
                                 </h2>
                             </div>
                             <!-- END Header -->
@@ -60,7 +64,7 @@
 
             <!-- Footer -->
             <div class="font-size-sm text-center text-muted py-3">
-                <strong>Restaurant Le Sénévé</strong> &copy; {{ date('Y') }}
+                <strong>{{ $boutique->nom_complet }}</strong> &copy; {{ date('Y') }}
             </div>
             <!-- END Footer -->
         </div>

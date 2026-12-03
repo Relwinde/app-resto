@@ -38,6 +38,8 @@ class PermissionSeeder extends Seeder
             'Voir Utilisateurs', 'Créer Utilisateur', 'Modifier Utilisateur', 'Supprimer Utilisateur',
             // Rôles
             'Voir Rôles', 'Créer Rôle', 'Modifier Rôle',
+            // Paramètres
+            'Gérer Paramètres',
         ];
 
         foreach ($permissions as $perm) {

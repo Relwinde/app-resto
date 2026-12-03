@@ -10,6 +10,44 @@
                     <span class="nav-main-link-name">Accueil</span>
                 </a>
             </li>
+            <!-- SÉPARATEUR -->
+            <li class="nav-main-heading">Ventes</li>
+
+            @canany(['Voir Caisse', 'Voir Activité Caisse', 'Voir Sessions Caisse', 'Voir Journal Caisse'])
+                <!-- CAISSE -->
+                @can('Voir Caisse')
+                <li class="nav-main-item">
+                    <a class="nav-main-link {{ request()->routeIs('caisse') ? 'active' : '' }}" href="{{ route('caisse') }}" wire:navigate>
+                        <i class="nav-main-link-icon fa fa-desktop"></i>
+                        <span class="nav-main-link-name">Caisse</span>
+                    </a>
+                </li>
+                @endcan
+                @can('Voir Sessions Caisse')
+                <li class="nav-main-item">
+                    <a class="nav-main-link {{ request()->routeIs('caisse.sessions') ? 'active' : '' }}" href="{{ route('caisse.sessions') }}" wire:navigate>
+                        <i class="nav-main-link-icon fa fa-clock"></i>
+                        <span class="nav-main-link-name">Sessions</span>
+                    </a>
+                </li>
+                @endcan
+                @can('Voir Journal Caisse')
+                <li class="nav-main-item">
+                    <a class="nav-main-link {{ request()->routeIs('caisse.mouvements') ? 'active' : '' }}" href="{{ route('caisse.mouvements') }}" wire:navigate>
+                        <i class="nav-main-link-icon fa fa-list-alt"></i>
+                        <span class="nav-main-link-name">Journal</span>
+                    </a>
+                </li>
+                @endcan
+                @can('Voir Dépenses')
+                <li class="nav-main-item">
+                    <a class="nav-main-link {{ request()->routeIs('caisse.depenses') ? 'active' : '' }}" href="{{ route('caisse.depenses') }}" wire:navigate>
+                        <i class="nav-main-link-icon fa fa-file-invoice-dollar"></i>
+                        <span class="nav-main-link-name">Dépenses</span>
+                    </a>
+                </li>
+                @endcan
+            @endcanany
 
             @canany(['Voir Produits', 'Voir Catégories', 'Voir Fournisseurs', 'Voir Approvisionnements', 'Voir Pertes'])
             <li class="nav-main-heading">Stock</li>
@@ -66,52 +104,6 @@
             @endcanany
 
             @canany(['Voir Caisse', 'Voir Activité Caisse', 'Voir Sessions Caisse', 'Voir Journal Caisse', 'Voir Commandes'])
-            <!-- SÉPARATEUR -->
-            <li class="nav-main-heading">Ventes</li>
-
-            @canany(['Voir Caisse', 'Voir Activité Caisse', 'Voir Sessions Caisse', 'Voir Journal Caisse'])
-            <!-- CAISSE -->
-            <li class="nav-main-item {{ request()->routeIs('caisse*') ? 'open' : '' }}">
-                <a class="nav-main-link nav-main-link-submenu {{ request()->routeIs('caisse*') ? 'active' : '' }}" data-toggle="submenu" aria-haspopup="true" aria-expanded="{{ request()->routeIs('caisse*') ? 'true' : 'false' }}" href="#">
-                    <i class="nav-main-link-icon fa fa-cash-register"></i>
-                    <span class="nav-main-link-name">Caisse</span>
-                </a>
-                <ul class="nav-main-submenu">
-                    @can('Voir Caisse')
-                    <li class="nav-main-item">
-                        <a class="nav-main-link {{ request()->routeIs('caisse') ? 'active' : '' }}" href="{{ route('caisse') }}" wire:navigate>
-                            <i class="nav-main-link-icon fa fa-desktop"></i>
-                            <span class="nav-main-link-name">Interface caisse</span>
-                        </a>
-                    </li>
-                    @endcan
-                    @can('Voir Sessions Caisse')
-                    <li class="nav-main-item">
-                        <a class="nav-main-link {{ request()->routeIs('caisse.sessions') ? 'active' : '' }}" href="{{ route('caisse.sessions') }}" wire:navigate>
-                            <i class="nav-main-link-icon fa fa-clock"></i>
-                            <span class="nav-main-link-name">Sessions</span>
-                        </a>
-                    </li>
-                    @endcan
-                    @can('Voir Journal Caisse')
-                    <li class="nav-main-item">
-                        <a class="nav-main-link {{ request()->routeIs('caisse.mouvements') ? 'active' : '' }}" href="{{ route('caisse.mouvements') }}" wire:navigate>
-                            <i class="nav-main-link-icon fa fa-list-alt"></i>
-                            <span class="nav-main-link-name">Journal</span>
-                        </a>
-                    </li>
-                    @endcan
-                    @can('Voir Dépenses')
-                    <li class="nav-main-item">
-                        <a class="nav-main-link {{ request()->routeIs('caisse.depenses') ? 'active' : '' }}" href="{{ route('caisse.depenses') }}" wire:navigate>
-                            <i class="nav-main-link-icon fa fa-file-invoice-dollar"></i>
-                            <span class="nav-main-link-name">Dépenses</span>
-                        </a>
-                    </li>
-                    @endcan
-                </ul>
-            </li>
-            @endcanany
 
             @can('Voir Commandes')
             <!-- COMMANDES -->
@@ -124,7 +116,7 @@
             @endcan
             @endcanany
 
-            @canany(['Voir Utilisateurs', 'Voir Rôles'])
+            @canany(['Voir Utilisateurs', 'Voir Rôles', 'Gérer Paramètres'])
             <!-- ADMINISTRATION -->
             <li class="nav-main-heading">Administration</li>
 
@@ -142,6 +134,15 @@
                 <a class="nav-main-link {{ request()->routeIs('roles') ? 'active' : '' }}" href="{{ route('roles') }}" wire:navigate>
                     <i class="nav-main-link-icon fa fa-user-shield"></i>
                     <span class="nav-main-link-name">Rôles</span>
+                </a>
+            </li>
+            @endcan
+
+            @can('Gérer Paramètres')
+            <li class="nav-main-item">
+                <a class="nav-main-link {{ request()->routeIs('parametres.*') ? 'active' : '' }}" href="{{ route('parametres.boutique') }}" wire:navigate>
+                    <i class="nav-main-link-icon fa fa-cog"></i>
+                    <span class="nav-main-link-name">Paramètres</span>
                 </a>
             </li>
             @endcan

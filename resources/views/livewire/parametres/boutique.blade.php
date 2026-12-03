@@ -1,0 +1,140 @@
+<div>
+
+    @include('partials.pages.header')
+
+    <div class="content">
+        <form wire:submit.prevent="save">
+            <div class="block block-rounded">
+                <div class="block-header block-header-default">
+                    <h3 class="block-title">{{ $pageHeader['subtitle'] }}</h3>
+                    <div class="block-options">
+                        <div wire:loading wire:target="save, logo" class="spinner-border spinner-border-sm text-primary" role="status">
+                            <span class="sr-only">Chargement...</span>
+                        </div>
+                        @can('Gérer Paramètres')
+                        <button type="submit" class="btn btn-sm btn-primary" wire:loading.attr="disabled" wire:target="save, logo">
+                            <i class="fa fa-check"></i> Enregistrer
+                        </button>
+                        @endcan
+                    </div>
+                </div>
+
+                <div class="block-content">
+
+                    <!-- IDENTITÉ -->
+                    <h2 class="content-heading pt-0">Identité</h2>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="nom">Nom de la boutique <span class="text-danger">*</span></label>
+                                <input wire:model="nom" type="text" class="form-control form-control-alt" id="nom" placeholder="Ex : Le Sénévé">
+                                @error('nom') <div class="text-danger small">{{ $message }}</div> @enderror
+                            </div>
+                            <div class="form-group">
+                                <label for="slogan">Slogan / type d'établissement</label>
+                                <input wire:model="slogan" type="text" class="form-control form-control-alt" id="slogan" placeholder="Ex : Restaurant">
+                                <small class="form-text text-muted">Affiché avant le nom (« Restaurant Le Sénévé ») et sous le nom sur le reçu.</small>
+                                @error('slogan') <div class="text-danger small">{{ $message }}</div> @enderror
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="logo">Logo</label>
+                                <div class="d-flex align-items-center mb-2">
+                                    <div class="border rounded d-flex align-items-center justify-content-center bg-body-light mr-3" style="width: 96px; height: 96px;">
+                                        @if ($logo && method_exists($logo, 'isPreviewable') && $logo->isPreviewable())
+                                            <img src="{{ $logo->temporaryUrl() }}" alt="Aperçu du logo" style="max-width: 88px; max-height: 88px;">
+                                        @elseif ($logoUrl)
+                                            <img src="{{ $logoUrl }}" alt="Logo" style="max-width: 88px; max-height: 88px;">
+                                        @else
+                                            <i class="fa fa-2x fa-circle-notch text-primary"></i>
+                                        @endif
+                                    </div>
+                                    @if ($logoUrl && ! $logo)
+                                        @can('Gérer Paramètres')
+                                        <button type="button" class="btn btn-sm btn-alt-danger"
+                                            wire:click="supprimerLogo"
+                                            wire:confirm="Retirer le logo de la boutique ?">
+                                            <i class="fa fa-times"></i> Retirer
+                                        </button>
+                                        @endcan
+                                    @endif
+                                </div>
+                                <input wire:model="logo" type="file" class="form-control form-control-alt" id="logo" accept="image/png,image/jpeg,image/webp">
+                                <small class="form-text text-muted">PNG, JPG ou WEBP, 1 Mo maximum. Affiché sur le reçu, la page de connexion et le menu.</small>
+                                @error('logo') <div class="text-danger small">{{ $message }}</div> @enderror
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- COORDONNÉES -->
+                    <h2 class="content-heading">Coordonnées</h2>
+                    <div class="row">
+                        <div class="col-md-8">
+                            <div class="form-group">
+                                <label for="adresse">Adresse</label>
+                                <input wire:model="adresse" type="text" class="form-control form-control-alt" id="adresse" placeholder="Ex : Secteur 15, rue 15.32">
+                                @error('adresse') <div class="text-danger small">{{ $message }}</div> @enderror
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                <label for="ville">Ville</label>
+                                <input wire:model="ville" type="text" class="form-control form-control-alt" id="ville" placeholder="Ex : Ouagadougou">
+                                @error('ville') <div class="text-danger small">{{ $message }}</div> @enderror
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                <label for="telephone">Téléphone</label>
+                                <input wire:model="telephone" type="text" class="form-control form-control-alt" id="telephone" placeholder="Ex : +226 70 00 00 00">
+                                @error('telephone') <div class="text-danger small">{{ $message }}</div> @enderror
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                <label for="telephone_2">Téléphone 2</label>
+                                <input wire:model="telephone_2" type="text" class="form-control form-control-alt" id="telephone_2" placeholder="Ex : +226 60 00 00 00">
+                                @error('telephone_2') <div class="text-danger small">{{ $message }}</div> @enderror
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                <label for="email">E-mail</label>
+                                <input wire:model="email" type="email" class="form-control form-control-alt" id="email" placeholder="Ex : contact@exemple.com">
+                                @error('email') <div class="text-danger small">{{ $message }}</div> @enderror
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- REÇU -->
+                    <h2 class="content-heading">Reçu de caisse</h2>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="ifu">N° IFU</label>
+                                <input wire:model="ifu" type="text" class="form-control form-control-alt" id="ifu">
+                                @error('ifu') <div class="text-danger small">{{ $message }}</div> @enderror
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="rccm">N° RCCM</label>
+                                <input wire:model="rccm" type="text" class="form-control form-control-alt" id="rccm">
+                                @error('rccm') <div class="text-danger small">{{ $message }}</div> @enderror
+                            </div>
+                        </div>
+                        <div class="col-12">
+                            <div class="form-group">
+                                <label for="message_recu">Message en pied de reçu</label>
+                                <input wire:model="message_recu" type="text" class="form-control form-control-alt" id="message_recu" placeholder="Ex : Merci de votre visite !">
+                                @error('message_recu') <div class="text-danger small">{{ $message }}</div> @enderror
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
