@@ -148,7 +148,8 @@
     @endif
 
     @php
-        $lieu = collect([$boutique->adresse, $boutique->ville])->filter()->implode(', ');
+        // Adresse saisie sur plusieurs lignes : remise sur une ligne pour le ticket.
+        $lieu = collect([preg_replace('/\s*\R\s*/', ', ', trim((string) $boutique->adresse)), $boutique->ville])->filter()->implode(', ');
         $telephones = collect([$boutique->telephone, $boutique->telephone_2])->filter()->implode(' / ');
         $mentions = collect([
             $boutique->ifu ? 'IFU : '.$boutique->ifu : null,

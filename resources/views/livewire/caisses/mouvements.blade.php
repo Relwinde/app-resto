@@ -67,6 +67,7 @@
                             <option value="depense">Dépense</option>
                             <option value="approvisionnement">Approvisionnement</option>
                             <option value="remboursement">Remboursement</option>
+                            <option value="facture">Règlement facture</option>
                         </select>
                     </div>
                     <div class="col-sm-2">
@@ -90,7 +91,7 @@
                             <tr>
                                 <th>Date</th>
                                 <th>Type</th>
-                                <th>Commande</th>
+                                <th>Référence</th>
                                 <th>Mode</th>
                                 <th class="text-right">Solde avant</th>
                                 <th class="text-right">Montant</th>
@@ -129,11 +130,16 @@
                                             @case('remboursement')
                                                 <span class="badge badge-success">Remboursement</span>
                                                 @break
+                                            @case('facture')
+                                                <span class="badge badge-success">Règlement facture</span>
+                                                @break
                                         @endswitch
                                     </td>
                                     <td>
                                         @if ($mouvement->commande)
                                             <span class="font-size-xs">{{ $mouvement->commande->numero }}</span>
+                                        @elseif ($mouvement->facture)
+                                            <span class="font-size-xs">{{ $mouvement->facture->numero }}</span>
                                         @else
                                             <span class="text-muted">—</span>
                                         @endif

@@ -30,6 +30,7 @@ class EditRole extends ModalComponent
             'Personnel : congés'    => ['Voir Congés', 'Demander Congé', 'Traiter Congé'],
             'Personnel : avances'   => ['Gérer Avances'],
             'Personnel : paies'     => ['Voir Paies', 'Préparer Paie', 'Valider Paie', 'Payer Paie'],
+            'Projets'            => ['Initier Projet', 'Facturer Projet'],
             'Utilisateurs'       => ['Voir Utilisateurs', 'Créer Utilisateur', 'Modifier Utilisateur', 'Supprimer Utilisateur'],
             'Rôles'              => ['Voir Rôles', 'Créer Rôle', 'Modifier Rôle'],
             'Paramètres'         => ['Gérer Paramètres'],

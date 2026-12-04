@@ -19,6 +19,28 @@
             <div class="block-content">
                 <div class="py-sm-3 py-md-4">
 
+                    @if ($projetChoisi)
+                        <div class="alert alert-info font-size-sm">
+                            <i class="fa fa-briefcase mr-1"></i>
+                            Bon rattaché au projet <strong>{{ $projetChoisi->numero }} · {{ $projetChoisi->nom }}</strong>.
+                            Il suit ensuite le circuit habituel : soumission, validation, paiement par une caisse.
+                        </div>
+                    @elseif ($projets->isNotEmpty())
+                        <div class="form-group">
+                            <label for="projet_id">Projet</label>
+                            <select wire:model="projet_id" id="projet_id" class="form-control form-control-alt">
+                                <option value="">Aucun : dépense de l'activité courante</option>
+                                @foreach ($projets as $p)
+                                    <option value="{{ $p->id }}">{{ $p->numero }} · {{ $p->nom }}</option>
+                                @endforeach
+                            </select>
+                            @error('projet_id') <div class="text-danger small">{{ $message }}</div> @enderror
+                        </div>
+                    @endif
+                    @if ($projetChoisi)
+                        @error('projet_id') <div class="alert alert-danger font-size-sm">{{ $message }}</div> @enderror
+                    @endif
+
                     <div class="form-group">
                         <label for="motif">Motif <span class="text-danger">*</span></label>
                         <input wire:model="motif" type="text" class="form-control form-control-alt @error('motif') is-invalid @enderror"

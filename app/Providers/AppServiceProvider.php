@@ -27,6 +27,7 @@ class AppServiceProvider extends ServiceProvider
             'partials.*',
             'livewire.login',
             'commandes.recu',
+            'projets.facture',
             'impression',
             'errors.403',
             'errors::403', // nom utilisé par Laravel pour rendre les pages d'erreur HTTP

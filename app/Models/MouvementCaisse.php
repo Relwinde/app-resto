@@ -14,7 +14,7 @@ class MouvementCaisse extends Model
 
     protected $fillable = [
         'caisse_id', 'session_caisse_id', 'commande_id', 'stock_movement_id', 'depense_id',
-        'approvisionnement_id', 'user_id',
+        'approvisionnement_id', 'facture_id', 'user_id',
         'type', 'montant', 'solde_avant', 'solde_apres',
         'mode_paiement', 'montant_recu', 'monnaie_rendue', 'reference_mobile', 'note',
     ];
@@ -26,6 +26,11 @@ class MouvementCaisse extends Model
         'montant_recu'   => 'decimal:2',
         'monnaie_rendue' => 'decimal:2',
     ];
+
+    public function facture(): BelongsTo
+    {
+        return $this->belongsTo(Facture::class);
+    }
 
     public function caisse(): BelongsTo
     {

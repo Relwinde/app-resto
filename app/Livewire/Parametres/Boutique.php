@@ -21,8 +21,10 @@ class Boutique extends Component
     public string $email        = '';
     public string $ifu          = '';
     public string $rccm         = '';
+    public string $regime_imposition = '';
     public string $message_recu = '';
     public string $remise_max_pourcentage = '100';
+    public string $taux_tva = '18';
 
     public $logo = null;
 
@@ -36,6 +38,7 @@ class Boutique extends Component
         }
         // « 100.00 » → « 100 »
         $this->remise_max_pourcentage = (string) (float) ($boutique->remise_max_pourcentage ?? 100);
+        $this->taux_tva               = (string) (float) ($boutique->taux_tva ?? 18);
     }
 
     public function save(): void
@@ -46,16 +49,18 @@ class Boutique extends Component
             [
                 'nom'          => ['required', 'string', 'max:150'],
                 'slogan'       => ['nullable', 'string', 'max:255'],
-                'adresse'      => ['nullable', 'string', 'max:255'],
+                'adresse'      => ['nullable', 'string', 'max:1000'],
                 'ville'        => ['nullable', 'string', 'max:255'],
                 'telephone'    => ['nullable', 'string', 'max:50'],
                 'telephone_2'  => ['nullable', 'string', 'max:50'],
                 'email'        => ['nullable', 'email', 'max:255'],
                 'ifu'          => ['nullable', 'string', 'max:100'],
                 'rccm'         => ['nullable', 'string', 'max:100'],
+                'regime_imposition' => ['nullable', 'string', 'max:1000'],
                 'message_recu' => ['nullable', 'string', 'max:255'],
                 'remise_max_pourcentage' => ['required', 'numeric', 'min:0', 'max:100'],
-                'logo'       => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:1024'],
+                'taux_tva'     => ['required', 'numeric', 'min:0', 'max:100'],
+                'logo'     => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:1024'],
             ],
             [
                 'nom.required' => 'Le nom de la boutique est obligatoire.',
@@ -68,6 +73,10 @@ class Boutique extends Component
                 'remise_max_pourcentage.numeric'  => 'La remise maximale doit être un nombre.',
                 'remise_max_pourcentage.min'      => 'La remise maximale ne peut pas être négative.',
                 'remise_max_pourcentage.max'      => 'La remise maximale ne peut pas dépasser 100 %.',
+                'taux_tva.required' => 'Le taux de TVA est obligatoire (0 si non applicable).',
+                'taux_tva.numeric'  => 'Le taux de TVA doit être un nombre.',
+                'taux_tva.min'      => 'Le taux de TVA ne peut pas être négatif.',
+                'taux_tva.max'      => 'Le taux de TVA ne peut pas dépasser 100 %.',
                 '*.max'        => 'Ce champ est trop long.',
             ]
         );

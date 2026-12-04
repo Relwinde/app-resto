@@ -13,7 +13,7 @@
                         type: 'doughnut',
                         data: {
                             labels: Object.keys(p),
-                            datasets: [{ data: Object.values(p), backgroundColor: ['#82b54b', '#f3b760'] }]
+                            datasets: [{ data: Object.values(p), backgroundColor: ['#82b54b', '#f3b760', '#0665d0', '#6f42c1'] }]
                         },
                         options: {
                             maintainAspectRatio: false,

@@ -32,6 +32,17 @@
                             <option value="paye">Payé</option>
                         </select>
                     </div>
+                    @if ($projets->isNotEmpty() || $projet !== '')
+                        <div class="col-sm-4">
+                            <select wire:model.live="projet" class="form-control form-control-alt">
+                                <option value="">Toutes les dépenses</option>
+                                <option value="aucun">Activité courante (hors projets)</option>
+                                @foreach ($projets as $p)
+                                    <option value="{{ $p->id }}">Projet {{ $p->numero }} · {{ \Illuminate\Support\Str::limit($p->nom, 30) }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    @endif
                 </div>
 
                 <div class="table-responsive">
@@ -53,7 +64,20 @@
                             @forelse ($depenses as $depense)
                                 <tr>
                                     <td class="text-muted">{{ $depense->created_at->format('d/m/Y H:i') }}</td>
-                                    <td class="font-w600">{{ $depense->motif }}</td>
+                                    <td>
+                                        <span class="font-w600">{{ $depense->motif }}</span>
+                                        @if ($depense->projet)
+                                            <div>
+                                                @canany(['Initier Projet', 'Facturer Projet'])
+                                                    <a href="{{ route('projets.fiche', $depense->projet) }}" wire:navigate class="badge badge-info">
+                                                        <i class="fa fa-briefcase mr-1"></i>{{ $depense->projet->numero }}
+                                                    </a>
+                                                @else
+                                                    <span class="badge badge-info"><i class="fa fa-briefcase mr-1"></i>{{ $depense->projet->numero }}</span>
+                                                @endcanany
+                                            </div>
+                                        @endif
+                                    </td>
                                     <td>{{ $depense->beneficiaire ?? '—' }}</td>
                                     <td class="text-right font-w600 text-danger">
                                         {{ number_format($depense->montant, 0, ',', ' ') }} FCFA
@@ -76,7 +100,13 @@
                                         @endswitch
                                     </td>
                                     <td>
-                                        @if ($depense->caisse)
+                                        @if ($depense->hors_caisse)
+                                            <span class="badge badge-light border">Hors caisse</span>
+                                            <div class="small text-muted">
+                                                {{ \App\Models\Facture::MODES[$depense->mode_paiement] ?? '' }}
+                                                @if ($depense->reference) · {{ $depense->reference }} @endif
+                                            </div>
+                                        @elseif ($depense->caisse)
                                             <span class="font-size-sm">{{ $depense->caisse->nom }}</span>
                                         @else
                                             <span class="text-muted">—</span>
@@ -154,7 +184,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="8" class="text-center text-muted py-4">Aucun bon de caisse enregistré.</td>
+                                    <td colspan="9" class="text-center text-muted py-4">Aucun bon de caisse enregistré.</td>
                                 </tr>
                             @endforelse
                         </tbody>

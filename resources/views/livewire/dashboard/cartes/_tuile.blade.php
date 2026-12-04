@@ -1,9 +1,12 @@
-{{-- Tuile d'indicateur : $valeur, $libelle, $icone, $variation (en %, ou null) --}}
+{{-- Tuile d'indicateur : $valeur, $libelle, $icone, $variation (en %, ou null), $detail (optionnel) --}}
 <div class="block block-rounded d-flex flex-column">
     <div class="block-content block-content-full flex-grow-1 d-flex justify-content-between align-items-center">
         <dl class="mb-0">
             <dt class="font-size-h3 font-w700">{{ $valeur }}</dt>
             <dd class="text-muted mb-0">{{ $libelle }}</dd>
+            @if (! empty($detail))
+                <dd class="font-size-sm text-muted mb-0">{{ $detail }}</dd>
+            @endif
         </dl>
         <div class="ml-3">
             <span class="item item-rounded-lg bg-body">

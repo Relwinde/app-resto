@@ -13,6 +13,7 @@ class Boutique extends Model
         'slogan'       => 'Restaurant',
         'message_recu' => 'Merci de votre visite !',
         'remise_max_pourcentage' => 100,
+        'taux_tva'     => 18,
     ];
 
     protected $fillable = [
@@ -25,12 +26,15 @@ class Boutique extends Model
         'email',
         'ifu',
         'rccm',
+        'regime_imposition',
         'message_recu',
         'remise_max_pourcentage',
+        'taux_tva',
     ];
 
     protected $casts = [
         'remise_max_pourcentage' => 'decimal:2',
+        'taux_tva'               => 'decimal:2',
     ];
 
     /**

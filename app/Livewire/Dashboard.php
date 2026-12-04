@@ -9,6 +9,7 @@ use App\Models\CommandeProduit;
 use App\Models\Conge;
 use App\Models\Depense;
 use App\Models\Employe;
+use App\Models\Facture;
 use App\Models\MouvementCaisse;
 use App\Models\Paie;
 use App\Models\Perte;
@@ -141,6 +142,7 @@ class Dashboard extends Component
                 ['Indicateur' => 'texte', 'Valeur' => 'montant', 'Variation (%) '.self::COMPARAISONS[$this->periode] => 'nombre'],
                 [
                     ["Chiffre d'affaires (FCFA)", $v['ca'], self::arrondi($v['variation']['ca'])],
+                    ['dont factures de projets (HT)', $v['ca_projets'], null],
                     ['Ventes encaissées', $v['nb'], self::arrondi($v['variation']['nb'])],
                     ['Panier moyen (FCFA)', round($v['panier']), self::arrondi($v['variation']['panier'])],
                     ['Commandes en cours', $v['enCours']['nb'], null],
@@ -154,10 +156,13 @@ class Dashboard extends Component
             $g = $this->graphiques($debut, $fin);
             $unite = ['heure' => 'Heure', 'jour' => 'Jour', 'mois' => 'Mois'][$g['unite']];
             $tableaux[] = new Tableau(
-                [$unite => 'texte', "Chiffre d'affaires" => 'montant'],
-                array_map(null, $g['labels'], $g['valeurs']),
+                [$unite => 'texte', 'Ventes' => 'montant', 'Projets (HT)' => 'montant', 'Total' => 'montant'],
+                array_map(
+                    fn ($label, $ventes, $projets) => [$label, $ventes, $projets, $ventes + $projets],
+                    $g['labels'], $g['valeurs'], $g['valeursProjets'],
+                ),
                 "Chiffre d'affaires par ".mb_strtolower($unite),
-                ["Chiffre d'affaires"],
+                ['Ventes', 'Projets (HT)', 'Total'],
             );
             $tableaux[] = new Tableau(
                 ['Mode de paiement' => 'texte', 'Montant' => 'montant'],
@@ -375,6 +380,19 @@ class Dashboard extends Component
             ->whereBetween('created_at', [$debut, $fin]);
     }
 
+    /**
+     * Factures de projet réglées sur la période, comptées dans le CA pour leur montant HT.
+     * paye_le n'a pas d'heure : le dernier jour, seules comptent celles enregistrées avant $fin
+     * (sinon « hier » serait compté en entier face à « aujourd'hui » en cours).
+     */
+    private function facturesReglees(CarbonImmutable $debut, CarbonImmutable $fin)
+    {
+        return Facture::query()
+            ->where('statut', 'payee')
+            ->whereBetween('paye_le', [$debut->toDateString(), $fin->toDateString()])
+            ->where(fn ($q) => $q->where('paye_le', '<', $fin->toDateString())->orWhere('updated_at', '<=', $fin));
+    }
+
     private function ventes(CarbonImmutable $debut, CarbonImmutable $fin, CarbonImmutable $precDebut, CarbonImmutable $precFin): array
     {
         $agreger = function (CarbonImmutable $d, CarbonImmutable $f): array {
@@ -384,10 +402,18 @@ class Dashboard extends Component
                 ->selectRaw('COUNT(DISTINCT commande_id) as nb, COALESCE(SUM(montant), 0) as total')
                 ->first();
 
-            $nb    = (int) $ligne->nb;
-            $total = (float) $ligne->total;
+            $nb      = (int) $ligne->nb;
+            $total   = (float) $ligne->total;
+            $projets = (float) $this->facturesReglees($d, $f)->sum('total_ht');
 
-            return ['nb' => $nb, 'total' => $total, 'panier' => $nb > 0 ? $total / $nb : 0.0];
+            // Nombre de ventes et panier moyen : restaurant seul. CA : ventes + factures de projets (HT).
+            return [
+                'nb'      => $nb,
+                'ventes'  => $total,
+                'projets' => $projets,
+                'total'   => $total + $projets,
+                'panier'  => $nb > 0 ? $total / $nb : 0.0,
+            ];
         };
 
         $actuel    = $agreger($debut, $fin);
@@ -400,7 +426,8 @@ class Dashboard extends Component
             ->first();
 
         return [
-            'ca'        => $actuel['total'],
+            'ca'         => $actuel['total'],
+            'ca_projets' => $actuel['projets'],
             'nb'        => $actuel['nb'],
             'panier'    => $actuel['panier'],
             'variation' => [
@@ -433,45 +460,76 @@ class Dashboard extends Component
             default => 'DATE(created_at)',
         };
 
+        // Factures de projets : regroupées par date de règlement. Par heure, paye_le n'en ayant pas,
+        // on prend l'heure d'enregistrement du règlement (une facture réglée n'est plus modifiée).
+        $cleProjets = match ($unite) {
+            'heure' => 'HOUR(updated_at)',
+            'mois'  => "DATE_FORMAT(paye_le, '%Y-%m')",
+            default => 'DATE(paye_le)',
+        };
+
         $totaux = $this->encaissements($debut, $fin)
             ->toBase()
             ->selectRaw($cle.' as cle, SUM(montant) as total')
             ->groupBy('cle')
             ->pluck('total', 'cle');
 
+        $totauxProjets = $this->facturesReglees($debut, $fin)
+            ->toBase()
+            ->selectRaw($cleProjets.' as cle, SUM(total_ht) as total')
+            ->groupBy('cle')
+            ->pluck('total', 'cle');
+
         $labels  = [];
-        $valeurs = [];
+        $cles    = [];
         if ($unite === 'heure') {
             for ($h = 0; $h <= $fin->hour; $h++) {
-                $labels[]  = sprintf('%02dh', $h);
-                $valeurs[] = (float) ($totaux[$h] ?? 0);
+                $labels[] = sprintf('%02dh', $h);
+                $cles[]   = $h;
             }
         } elseif ($unite === 'mois') {
             for ($mois = $debut->startOfMonth(); $mois->lte($fin); $mois = $mois->addMonthNoOverflow()) {
-                $labels[]  = ucfirst($mois->locale('fr')->translatedFormat('M'));
-                $valeurs[] = (float) ($totaux[$mois->format('Y-m')] ?? 0);
+                $labels[] = ucfirst($mois->locale('fr')->translatedFormat('M'));
+                $cles[]   = $mois->format('Y-m');
             }
         } else {
             for ($jour = $debut; $jour->lte($fin); $jour = $jour->addDay()) {
-                $labels[]  = $jour->format('d/m');
-                $valeurs[] = (float) ($totaux[$jour->toDateString()] ?? 0);
+                $labels[] = $jour->format('d/m');
+                $cles[]   = $jour->toDateString();
             }
         }
 
+        $valeurs        = array_map(fn ($c) => (float) ($totaux[$c] ?? 0), $cles);
+        $valeursProjets = array_map(fn ($c) => (float) ($totauxProjets[$c] ?? 0), $cles);
+
+        // Répartition du CA par mode : ventes (montant encaissé) + factures de projets (HT).
         $paiements = $this->encaissements($debut, $fin)
             ->toBase()
             ->selectRaw('mode_paiement, SUM(montant) as total')
             ->groupBy('mode_paiement')
             ->pluck('total', 'mode_paiement');
 
+        $paiementsProjets = $this->facturesReglees($debut, $fin)
+            ->toBase()
+            ->selectRaw('mode_paiement, SUM(total_ht) as total')
+            ->groupBy('mode_paiement')
+            ->pluck('total', 'mode_paiement');
+
+        $parMode = [];
+        foreach (Facture::MODES as $mode => $libelle) {
+            $montant = (float) ($paiements[$mode] ?? 0) + (float) ($paiementsProjets[$mode] ?? 0);
+            // Espèces et Mobile Money toujours affichés ; virement et chèque seulement s'il y en a.
+            if ($montant > 0 || in_array($mode, Facture::MODES_CAISSE, true)) {
+                $parMode[$libelle] = $montant;
+            }
+        }
+
         return [
-            'unite'     => $unite,
-            'labels'    => $labels,
-            'valeurs'   => $valeurs,
-            'paiements' => [
-                'Espèces'      => (float) ($paiements['especes'] ?? 0),
-                'Mobile Money' => (float) ($paiements['mobile_money'] ?? 0),
-            ],
+            'unite'          => $unite,
+            'labels'         => $labels,
+            'valeurs'        => $valeurs,
+            'valeursProjets' => $valeursProjets,
+            'paiements'      => $parMode,
         ];
     }
 
@@ -528,7 +586,8 @@ class Dashboard extends Component
         $aPayer   = $compter('valide');
 
         return [
-            'payees'   => (float) Depense::query()->where('statut', 'paye')->whereBetween('paye_le', [$debut, $fin])->sum('montant'),
+            // Activité quotidienne : les dépenses de projet sont suivies sur leur projet.
+            'payees'   => (float) Depense::query()->where('statut', 'paye')->whereNull('projet_id')->whereBetween('paye_le', [$debut, $fin])->sum('montant'),
             'aValider' => ['nb' => (int) $aValider->nb, 'total' => (float) $aValider->total],
             'aPayer'   => ['nb' => (int) $aPayer->nb, 'total' => (float) $aPayer->total],
         ];

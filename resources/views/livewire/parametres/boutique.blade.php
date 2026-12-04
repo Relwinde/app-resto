@@ -73,7 +73,7 @@
                         <div class="col-md-8">
                             <div class="form-group">
                                 <label for="adresse">Adresse</label>
-                                <input wire:model="adresse" type="text" class="form-control form-control-alt" id="adresse" placeholder="Ex : Secteur 15, rue 15.32">
+                                <textarea wire:model="adresse" rows="3" class="form-control form-control-alt" id="adresse" placeholder="Ex : Secteur 15, rue 15.32&#10;01 BP 1234 Ouagadougou 01"></textarea>
                                 @error('adresse') <div class="text-danger small">{{ $message }}</div> @enderror
                             </div>
                         </div>
@@ -126,6 +126,15 @@
                         </div>
                         <div class="col-12">
                             <div class="form-group">
+                                <label for="regime_imposition">Régime d'imposition</label>
+                                <textarea wire:model="regime_imposition" rows="2" class="form-control form-control-alt" id="regime_imposition"
+                                    placeholder="Ex : Réel normal d'imposition (RNI)&#10;Division fiscale du centre"></textarea>
+                                <small class="form-text text-muted">Affiché sur les factures des projets.</small>
+                                @error('regime_imposition') <div class="text-danger small">{{ $message }}</div> @enderror
+                            </div>
+                        </div>
+                        <div class="col-12">
+                            <div class="form-group">
                                 <label for="message_recu">Message en pied de reçu</label>
                                 <input wire:model="message_recu" type="text" class="form-control form-control-alt" id="message_recu" placeholder="Ex : Merci de votre visite !">
                                 @error('message_recu') <div class="text-danger small">{{ $message }}</div> @enderror
@@ -146,6 +155,17 @@
                                     Seuls les rôles ayant la permission « Appliquer Remise » peuvent en faire.
                                 </small>
                                 @error('remise_max_pourcentage') <div class="text-danger small">{{ $message }}</div> @enderror
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="taux_tva">Taux de TVA par défaut (%)</label>
+                                <input wire:model="taux_tva" type="number" min="0" max="100" step="0.01"
+                                    class="form-control form-control-alt" id="taux_tva">
+                                <small class="form-text text-muted">
+                                    Proposé sur chaque nouvelle facture de projet, et modifiable facture par facture.
+                                </small>
+                                @error('taux_tva') <div class="text-danger small">{{ $message }}</div> @enderror
                             </div>
                         </div>
                     </div>

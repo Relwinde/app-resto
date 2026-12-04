@@ -22,6 +22,7 @@ use App\Livewire\Parametres\Boutique as ParametresBoutique;
 use App\Models\Boutique;
 use App\Models\Employe;
 use App\Livewire\Personnel;
+use App\Livewire\Projets;
 use App\Support\Export\Impression as ImpressionExport;
 
 Route::get('/', fn() => redirect()->route('dashboard'));
@@ -54,6 +55,19 @@ Route::middleware('auth')->prefix('personnel')->name('personnel.')->group(functi
     Route::get('/avances', Personnel\Avances::class)->name('avances');
     Route::get('/paies', Personnel\Paies::class)->name('paies');
     Route::get('/paies/{paie}', Personnel\DetailPaie::class)->name('paies.detail');
+});
+
+// Projets : activités hors exploitation, facturées aux partenaires
+Route::middleware('auth')->prefix('projets')->name('projets.')->group(function () {
+    Route::get('/', Projets\Projets::class)->name('index');
+    Route::get('/partenaires', Projets\Partenaires::class)->name('partenaires');
+    Route::get('/factures', Projets\Factures::class)->name('factures');
+    Route::get('/factures/{facture}/imprimer', function (App\Models\Facture $facture) {
+        Gate::authorize('Facturer Projet');
+        $facture->loadMissing(['lignes', 'partenaire', 'projet']);
+        return view('projets.facture', compact('facture'));
+    })->name('factures.imprimer');
+    Route::get('/{projet}', Projets\FicheProjet::class)->whereNumber('projet')->name('fiche');
 });
 
 // Page imprimable d'un export, préparée par l'écran (filtres compris) pour l'utilisateur connecté.

@@ -3,7 +3,9 @@
 namespace App\Livewire\Caisses\Modals;
 
 use App\Models\Depense;
+use App\Models\Projet;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Livewire\WithFileUploads;
 use LivewireUI\Modal\ModalComponent;
 
@@ -17,6 +19,20 @@ class CreateDepense extends ModalComponent
     public string $note         = '';
     public $fichier             = null;
 
+    /** Projet de rattachement (vide : dépense de l'activité quotidienne). */
+    public string $projet_id = '';
+    /** Ouvert depuis la fiche d'un projet : le projet n'est pas modifiable. */
+    public bool $projetFixe = false;
+
+    public function mount(?int $projetId = null): void
+    {
+        if ($projetId) {
+            Gate::authorize('Initier Projet');
+            $this->projet_id  = (string) Projet::where('statut', '!=', 'annule')->findOrFail($projetId)->id;
+            $this->projetFixe = true;
+        }
+    }
+
     public function removeFile(): void
     {
         $this->fichier = null;
@@ -25,6 +41,9 @@ class CreateDepense extends ModalComponent
     public function create(): void
     {
         Gate::authorize('Créer Dépense');
+        if ($this->projet_id !== '') {
+            Gate::authorize('Initier Projet');
+        }
 
         $this->validate([
             'motif'        => ['required', 'string', 'max:255'],
@@ -32,15 +51,19 @@ class CreateDepense extends ModalComponent
             'beneficiaire' => ['nullable', 'string', 'max:255'],
             'note'         => ['nullable', 'string', 'max:1000'],
             'fichier'      => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
+            // Projet en cours ou terminé (des frais peuvent arriver après la fin), jamais annulé.
+            'projet_id'    => ['nullable', Rule::exists('projets', 'id')->whereNot('statut', 'annule')->whereNull('deleted_at')],
         ], [
             'motif.required'   => 'Le motif est obligatoire.',
             'montant.required' => 'Le montant est obligatoire.',
             'montant.min'      => 'Le montant doit être supérieur à 0.',
             'fichier.mimes'    => 'Le fichier doit être un PDF ou une image (jpg, jpeg, png).',
             'fichier.max'      => 'Le fichier ne doit pas dépasser 10 Mo.',
+            'projet_id.exists' => 'Ce projet est annulé : on ne peut plus y rattacher de dépense.',
         ]);
 
         $depense = Depense::create([
+            'projet_id'    => $this->projet_id !== '' ? (int) $this->projet_id : null,
             'user_id'      => auth()->id(),
             'montant'      => $this->montant,
             'motif'        => $this->motif,
@@ -70,6 +93,14 @@ class CreateDepense extends ModalComponent
 
     public function render()
     {
-        return view('livewire.caisses.modals.create-depense');
+        // Projets proposés au rattachement (seulement pour qui peut initier un projet).
+        $projets = ! $this->projetFixe && Gate::allows('Initier Projet')
+            ? Projet::where('statut', 'en_cours')->orderByDesc('date_debut')->get(['id', 'numero', 'nom'])
+            : collect();
+
+        return view('livewire.caisses.modals.create-depense', [
+            'projets'      => $projets,
+            'projetChoisi' => $this->projetFixe ? Projet::find($this->projet_id) : null,
+        ]);
     }
 }

@@ -152,4 +152,32 @@ class Caisse extends Model
 
         return $mouvement;
     }
+
+    /**
+     * Règlement d'une facture de projet en espèces ou mobile money.
+     * Type « facture » et non « encaissement » : ce n'est pas une vente de l'activité quotidienne.
+     */
+    public function encaisserFacture(Facture $facture, ?string $reference = null): MouvementCaisse
+    {
+        $soldeAvant = (float) $this->solde_actuel;
+        $montant    = (float) $facture->total_ttc;
+        $soldeApres = $soldeAvant + $montant;
+
+        $mouvement = $this->mouvements()->create([
+            'session_caisse_id' => $this->sessionActive()?->id,
+            'facture_id'        => $facture->id,
+            'user_id'           => auth()->id(),
+            'type'              => 'facture',
+            'montant'           => $montant,
+            'solde_avant'       => $soldeAvant,
+            'solde_apres'       => $soldeApres,
+            'mode_paiement'     => $this->type,
+            'reference_mobile'  => $this->type === 'mobile_money' ? $reference : null,
+            'note'              => 'Facture '.$facture->numero,
+        ]);
+
+        $this->update(['solde_actuel' => $soldeApres]);
+
+        return $mouvement;
+    }
 }

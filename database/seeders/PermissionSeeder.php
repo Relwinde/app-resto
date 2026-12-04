@@ -46,6 +46,8 @@ class PermissionSeeder extends Seeder
             'Voir Congés', 'Demander Congé', 'Traiter Congé',
             'Gérer Avances',
             'Voir Paies', 'Préparer Paie', 'Valider Paie', 'Payer Paie',
+            // Projets
+            'Initier Projet', 'Facturer Projet',
         ];
 
         foreach ($permissions as $perm) {

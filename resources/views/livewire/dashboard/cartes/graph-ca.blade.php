@@ -9,25 +9,36 @@
             x-data
             x-init="
                 const d = @js($graphiques);
+                // Ventes du restaurant et factures de projets réglées (HT), empilées.
+                const avecProjets = d.valeursProjets.some(v => v > 0);
                 new Chart($refs.canvas, {
                     type: 'bar',
                     data: {
                         labels: d.labels,
                         datasets: [{
-                            label: 'Chiffre d\'affaires',
+                            label: 'Ventes',
                             data: d.valeurs,
                             backgroundColor: 'rgba(6, 101, 208, .75)',
                             hoverBackgroundColor: 'rgba(6, 101, 208, 1)',
+                        }, {
+                            label: 'Projets (HT)',
+                            data: d.valeursProjets,
+                            backgroundColor: 'rgba(130, 181, 75, .8)',
+                            hoverBackgroundColor: 'rgba(130, 181, 75, 1)',
                         }]
                     },
                     options: {
                         maintainAspectRatio: false,
-                        legend: { display: false },
+                        legend: { display: avecProjets, position: 'bottom' },
                         scales: {
-                            xAxes: [{ gridLines: { display: false } }],
-                            yAxes: [{ ticks: { beginAtZero: true, callback: v => v.toLocaleString('fr-FR') } }]
+                            xAxes: [{ stacked: true, gridLines: { display: false } }],
+                            yAxes: [{ stacked: true, ticks: { beginAtZero: true, callback: v => v.toLocaleString('fr-FR') } }]
                         },
-                        tooltips: { callbacks: { label: i => i.yLabel.toLocaleString('fr-FR') + ' FCFA' } }
+                        tooltips: {
+                            mode: 'index',
+                            filter: i => i.yLabel > 0,
+                            callbacks: { label: (i, data) => data.datasets[i.datasetIndex].label + ' : ' + i.yLabel.toLocaleString('fr-FR') + ' FCFA' }
+                        }
                     }
                 });
             ">

@@ -140,6 +140,28 @@
             @endforeach
             @endcanany
 
+            @canany(['Initier Projet', 'Facturer Projet'])
+            <!-- PROJETS -->
+            <li class="nav-main-heading">Projets</li>
+            @php
+                $entreesProjets = [
+                    [['Initier Projet', 'Facturer Projet'], 'projets.index', ['projets.index', 'projets.fiche'], 'fa fa-briefcase', 'Projets'],
+                    [['Facturer Projet'], 'projets.factures', ['projets.factures*'], 'fa fa-file-invoice-dollar', 'Factures'],
+                    [['Initier Projet'], 'projets.partenaires', ['projets.partenaires'], 'fa fa-handshake', 'Partenaires'],
+                ];
+            @endphp
+            @foreach ($entreesProjets as [$permissions, $route, $motifs, $icone, $libelle])
+                @canany($permissions)
+                <li class="nav-main-item">
+                    <a class="nav-main-link {{ request()->routeIs(...$motifs) ? 'active' : '' }}" href="{{ route($route) }}" wire:navigate>
+                        <i class="nav-main-link-icon {{ $icone }}"></i>
+                        <span class="nav-main-link-name">{{ $libelle }}</span>
+                    </a>
+                </li>
+                @endcanany
+            @endforeach
+            @endcanany
+
             @canany(['Voir Utilisateurs', 'Voir Rôles', 'Gérer Paramètres'])
             <!-- ADMINISTRATION -->
             <li class="nav-main-heading">Administration</li>

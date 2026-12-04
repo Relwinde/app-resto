@@ -13,15 +13,23 @@ class Depense extends Model
     use SoftDeletes;
 
     protected $fillable = [
-        'caisse_id', 'session_caisse_id', 'user_id', 'valide_par', 'paye_par',
+        'caisse_id', 'session_caisse_id', 'projet_id', 'user_id', 'valide_par', 'paye_par',
         'montant', 'motif', 'beneficiaire', 'note', 'statut', 'valide_le', 'paye_le',
+        'hors_caisse', 'mode_paiement', 'reference',
     ];
 
     protected $casts = [
-        'montant'    => 'decimal:2',
-        'valide_le'  => 'datetime',
-        'paye_le'    => 'datetime',
+        'montant'     => 'decimal:2',
+        'valide_le'   => 'datetime',
+        'paye_le'     => 'datetime',
+        'hors_caisse' => 'boolean',
     ];
+
+    /** Projet auquel la dépense est rattachée (null pour une dépense de l'activité quotidienne). */
+    public function projet(): BelongsTo
+    {
+        return $this->belongsTo(Projet::class)->withTrashed();
+    }
 
     public function caisse(): BelongsTo
     {

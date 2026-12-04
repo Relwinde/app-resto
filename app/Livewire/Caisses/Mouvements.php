@@ -26,6 +26,7 @@ class Mouvements extends Component
         'depense'           => 'Dépense',
         'approvisionnement' => 'Approvisionnement',
         'remboursement'     => 'Remboursement',
+        'facture'           => 'Règlement facture',
     ];
 
     /** Types qui font sortir de l'argent de la caisse (affichés en négatif). */
@@ -56,7 +57,7 @@ class Mouvements extends Component
             ? Caisse::find($this->caisse_id)
             : Caisse::where('statut', 'active')->first();
 
-        $mouvements = $this->requete()->with(['caisse', 'commande', 'user'])->paginate(20);
+        $mouvements = $this->requete()->with(['caisse', 'commande', 'facture:id,numero,projet_id', 'user'])->paginate(20);
 
         $caisses       = Caisse::orderBy('nom')->get();
         $caisseEspeces = Caisse::where('type', 'especes')->where('statut', 'active')->first();
@@ -93,7 +94,7 @@ class Mouvements extends Component
         Gate::authorize('Voir Journal Caisse');
 
         $lignes = $this->requete()
-            ->with(['caisse:id,nom', 'commande:id,numero', 'user:id,name'])
+            ->with(['caisse:id,nom', 'commande:id,numero', 'facture:id,numero', 'user:id,name'])
             ->lazy(500)
             ->map(function (MouvementCaisse $m) {
                 $sortie = in_array($m->type, self::SORTIES, true);
@@ -102,7 +103,7 @@ class Mouvements extends Component
                     $m->created_at,
                     $m->caisse?->nom,
                     self::TYPES[$m->type] ?? $m->type,
-                    $m->commande?->numero,
+                    $m->commande?->numero ?? $m->facture?->numero,
                     ['especes' => 'Espèces', 'mobile_money' => 'Mobile Money'][$m->mode_paiement] ?? null,
                     (float) $m->solde_avant,
                     $sortie ? null : (float) $m->montant,
@@ -118,7 +119,7 @@ class Mouvements extends Component
                 'Date'        => 'dateheure',
                 'Caisse'      => 'texte',
                 'Type'        => 'texte',
-                'Commande'    => 'texte',
+                'Référence'   => 'texte',
                 'Mode'        => 'texte',
                 'Solde avant' => 'montant',
                 'Entrée'      => 'montant',
