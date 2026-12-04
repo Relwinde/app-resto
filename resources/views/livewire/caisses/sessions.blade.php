@@ -51,6 +51,9 @@
         <div class="block block-rounded">
             <div class="block-header block-header-default">
                 <h3 class="block-title">Historique des sessions</h3>
+                <div class="block-options">
+                    @include('partials.export')
+                </div>
             </div>
             <div class="block-content">
                 <div class="table-responsive">

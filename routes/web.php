@@ -22,6 +22,7 @@ use App\Livewire\Parametres\Boutique as ParametresBoutique;
 use App\Models\Boutique;
 use App\Models\Employe;
 use App\Livewire\Personnel;
+use App\Support\Export\Impression as ImpressionExport;
 
 Route::get('/', fn() => redirect()->route('dashboard'));
 Route::get('/dashboard', Dashboard::class)->name('dashboard')->middleware('auth');
@@ -54,6 +55,13 @@ Route::middleware('auth')->prefix('personnel')->name('personnel.')->group(functi
     Route::get('/paies', Personnel\Paies::class)->name('paies');
     Route::get('/paies/{paie}', Personnel\DetailPaie::class)->name('paies.detail');
 });
+
+// Page imprimable d'un export, préparée par l'écran (filtres compris) pour l'utilisateur connecté.
+Route::get('/impression/{cle}', function (string $cle) {
+    $document = ImpressionExport::recuperer($cle);
+    abort_if($document === null, 404);
+    return view('impression', compact('document'));
+})->where('cle', '[A-Za-z0-9]{40}')->name('impression')->middleware('auth');
 
 // Logo de la boutique : public, car affiché sur la page de connexion.
 Route::get('/boutique/logo', function () {

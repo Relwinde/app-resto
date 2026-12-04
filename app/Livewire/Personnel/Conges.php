@@ -2,7 +2,11 @@
 
 namespace App\Livewire\Personnel;
 
+use App\Livewire\Concerns\Exportable;
 use App\Models\Conge;
+use App\Support\Export\Export;
+use App\Support\Export\Tableau;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\On;
 use Livewire\Component;
@@ -10,6 +14,7 @@ use Livewire\WithPagination;
 
 class Conges extends Component
 {
+    use Exportable;
     use WithPagination;
 
     public string $statut = 'en_attente';
@@ -41,12 +46,8 @@ class Conges extends Component
     {
         Gate::authorize('Voir Congés');
 
-        $conges = Conge::query()
+        $conges = $this->requete()
             ->with(['employe' => fn ($q) => $q->withTrashed(), 'demandePar:id,name', 'traitePar:id,name'])
-            ->when($this->statut !== '', fn ($q) => $q->where('statut', $this->statut))
-            ->when($this->search !== '', fn ($q) => $q->whereHas('employe', fn ($e) => $e->where(fn ($n) => $n
-                ->where('nom', 'like', "%{$this->search}%")->orWhere('prenom', 'like', "%{$this->search}%"))))
-            ->latest('date_debut')
             ->paginate(15);
 
         return view('livewire.personnel.conges', [
@@ -61,5 +62,57 @@ class Conges extends Component
                 ],
             ],
         ])->layout('components.layouts.app', ['title' => 'Congés']);
+    }
+
+    /** Congés selon la recherche et le statut (liste et export). */
+    private function requete(): Builder
+    {
+        return Conge::query()
+            ->when($this->statut !== '', fn ($q) => $q->where('statut', $this->statut))
+            ->when($this->search !== '', fn ($q) => $q->whereHas('employe', fn ($e) => $e->where(fn ($n) => $n
+                ->where('nom', 'like', "%{$this->search}%")->orWhere('prenom', 'like', "%{$this->search}%"))))
+            ->latest('date_debut')
+            ->latest('id');
+    }
+
+    protected function export(): Export
+    {
+        Gate::authorize('Voir Congés');
+
+        $lignes = $this->requete()
+            ->with(['employe' => fn ($q) => $q->withTrashed(), 'demandePar:id,name', 'traitePar:id,name'])
+            ->lazy(500)
+            ->map(fn (Conge $c) => [
+                $c->employe?->nom_complet,
+                Conge::TYPES[$c->type] ?? $c->type,
+                $c->date_debut,
+                $c->date_fin,
+                (float) $c->nb_jours,
+                $c->motif,
+                Conge::STATUTS[$c->statut][0] ?? $c->statut,
+                $c->demandePar?->name,
+                $c->traitePar?->name,
+                $c->traite_le,
+                $c->note_decision,
+            ]);
+
+        return new Export('Congés et absences', [
+            new Tableau([
+                'Employé'   => 'texte',
+                'Type'      => 'texte',
+                'Du'        => 'date',
+                'Au'        => 'date',
+                'Jours'     => 'nombre',
+                'Motif'     => 'texte',
+                'Statut'    => 'texte',
+                'Demandé par' => 'texte',
+                'Traité par'  => 'texte',
+                'Traité le'   => 'dateheure',
+                'Décision'    => 'texte',
+            ], $lignes, sommer: ['Jours']),
+        ], Export::filtres([
+            'Recherche' => $this->search,
+            'Statut'    => Conge::STATUTS[$this->statut][0] ?? null,
+        ]));
     }
 }

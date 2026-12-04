@@ -2,7 +2,10 @@
 
 namespace App\Livewire\Personnel;
 
+use App\Livewire\Concerns\Exportable;
 use App\Models\Employe;
+use App\Support\Export\Export;
+use App\Support\Export\Tableau;
 use App\Models\Presence;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Gate;
@@ -11,6 +14,8 @@ use Livewire\Component;
 
 class Presences extends Component
 {
+    use Exportable;
+
     /** Statuts saisissables à la main ; « congé » vient d'une demande approuvée. */
     private const MANUELS = ['present', 'demi', 'absent'];
 
@@ -127,5 +132,60 @@ class Presences extends Component
             ->where(fn ($q) => $q->whereNull('date_embauche')->orWhereDate('date_embauche', '<=', $jour))
             ->orderBy('nom')->orderBy('prenom')
             ->get();
+    }
+
+    /** Récapitulatif du mois du jour affiché : une ligne par employé actif ou pointé ce mois-là. */
+    protected function export(): Export
+    {
+        Gate::authorize('Gérer Présences');
+
+        $jour  = $this->jour();
+        $debut = $jour->startOfMonth()->toDateString();
+        $fin   = $jour->endOfMonth()->toDateString();
+
+        $recap = Presence::query()
+            ->whereBetween('date', [$debut, $fin])
+            ->selectRaw('employe_id, statut, COUNT(*) as nb')
+            ->groupBy('employe_id', 'statut')
+            ->get()
+            ->groupBy('employe_id')
+            ->map(fn ($lignes) => $lignes->pluck('nb', 'statut'));
+
+        $employes = Employe::withTrashed()
+            ->where(fn ($q) => $q->whereIn('id', $recap->keys())->orWhere(fn ($a) => $a->where('statut', 'actif')->whereNull('deleted_at')))
+            ->orderBy('nom')->orderBy('prenom')
+            ->get();
+
+        $lignes = $employes->map(function (Employe $e) use ($recap) {
+            $nb = $recap->get($e->id, collect());
+            $present = (int) ($nb['present'] ?? 0);
+            $demi    = (int) ($nb['demi'] ?? 0);
+
+            return [
+                $e->matricule,
+                $e->nom_complet,
+                $e->poste,
+                (float) $present,
+                (float) $demi,
+                (float) ($nb['absent'] ?? 0),
+                (float) ($nb['conge'] ?? 0),
+                $present + $demi / 2,
+            ];
+        });
+
+        $mois = ucfirst($jour->locale('fr')->translatedFormat('F Y'));
+
+        return new Export('Présences · '.$mois, [
+            new Tableau([
+                'Matricule'       => 'texte',
+                'Employé'         => 'texte',
+                'Poste'           => 'texte',
+                'Présent'         => 'nombre',
+                'Demi-journée'    => 'nombre',
+                'Absent'          => 'nombre',
+                'Congé'           => 'nombre',
+                'Jours travaillés' => 'nombre',
+            ], $lignes, sommer: ['Jours travaillés']),
+        ], 'Récapitulatif du mois de '.$jour->locale('fr')->translatedFormat('F Y'));
     }
 }

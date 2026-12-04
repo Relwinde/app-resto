@@ -49,6 +49,7 @@
                 <div wire:loading class="spinner-border spinner-border-sm text-primary mr-2" role="status">
                     <span class="sr-only">Chargement...</span>
                 </div>
+                <div class="mr-2">@include('partials.export')</div>
                 <button type="button" wire:click="$toggle('personnaliser')"
                     class="btn btn-sm {{ $personnaliser ? 'btn-success' : 'btn-alt-secondary' }}">
                     @if ($personnaliser)

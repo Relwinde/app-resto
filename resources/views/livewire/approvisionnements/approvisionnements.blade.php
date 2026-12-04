@@ -7,6 +7,7 @@
             <div class="block-header">
                 <h3 class="block-title">{{ $pageHeader['subtitle'] }}</h3>
                 <div class="block-options">
+                    @include('partials.export')
                     @can('Créer Approvisionnement')
                     @if ($sessionOuverte)
                     <button wire:click="$dispatch('openModal', { component: 'approvisionnements.modals.create-approvisionnement' })"

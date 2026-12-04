@@ -7,6 +7,7 @@
             <div class="block-header block-header-default">
                 <h3 class="block-title">{{ $pageHeader['subtitle'] }}</h3>
                 <div class="block-options">
+                    @include('partials.export')
                     <button type="button" wire:click="$dispatch('openModal', { component: 'personnel.modals.create-avance' })" class="btn btn-sm btn-primary">
                         <i class="fa fa-plus mr-1"></i> Nouvelle avance
                     </button>

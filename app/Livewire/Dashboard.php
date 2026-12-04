@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\Exportable;
 use App\Models\Caisse;
 use App\Models\Commande;
 use App\Models\CommandeProduit;
@@ -13,6 +14,8 @@ use App\Models\Paie;
 use App\Models\Perte;
 use App\Models\Presence;
 use App\Models\Product;
+use App\Support\Export\Export;
+use App\Support\Export\Tableau;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
@@ -21,6 +24,8 @@ use Livewire\Component;
 
 class Dashboard extends Component
 {
+    use Exportable;
+
     public const PERIODES = [
         'jour' => "Aujourd'hui",
         '7j'   => '7 jours',
@@ -112,6 +117,130 @@ class Dashboard extends Component
             'aucunBloc'      => $autorisees->isEmpty(),
             'toutesMasquees' => $autorisees->isNotEmpty() && $cartes->isEmpty(),
         ])->layout('components.layouts.app', ['title' => 'Accueil']);
+    }
+
+    // ------------------------------------------------------------------
+    // Export : chiffres de la période, pour les blocs autorisés (affichés ou masqués)
+    // ------------------------------------------------------------------
+
+    protected function export(): Export
+    {
+        if (! array_key_exists($this->periode, self::PERIODES)) {
+            $this->periode = 'jour';
+        }
+
+        $autorise = fn (string ...$ids) => collect($ids)->contains(fn (string $id) => $this->autorisee($id));
+        abort_unless($autorise(...array_keys(self::WIDGETS)), 403);
+
+        [$debut, $fin, $precDebut, $precFin] = $this->intervalle();
+        $tableaux = [];
+
+        if ($autorise('ca', 'ventes', 'panier', 'en-cours')) {
+            $v = $this->ventes($debut, $fin, $precDebut, $precFin);
+            $tableaux[] = new Tableau(
+                ['Indicateur' => 'texte', 'Valeur' => 'montant', 'Variation (%) '.self::COMPARAISONS[$this->periode] => 'nombre'],
+                [
+                    ["Chiffre d'affaires (FCFA)", $v['ca'], self::arrondi($v['variation']['ca'])],
+                    ['Ventes encaissées', $v['nb'], self::arrondi($v['variation']['nb'])],
+                    ['Panier moyen (FCFA)', round($v['panier']), self::arrondi($v['variation']['panier'])],
+                    ['Commandes en cours', $v['enCours']['nb'], null],
+                    ['Montant des commandes en cours (FCFA)', $v['enCours']['total'], null],
+                ],
+                'Indicateurs de vente',
+            );
+        }
+
+        if ($autorise('graph-ca', 'paiements')) {
+            $g = $this->graphiques($debut, $fin);
+            $unite = ['heure' => 'Heure', 'jour' => 'Jour', 'mois' => 'Mois'][$g['unite']];
+            $tableaux[] = new Tableau(
+                [$unite => 'texte', "Chiffre d'affaires" => 'montant'],
+                array_map(null, $g['labels'], $g['valeurs']),
+                "Chiffre d'affaires par ".mb_strtolower($unite),
+                ["Chiffre d'affaires"],
+            );
+            $tableaux[] = new Tableau(
+                ['Mode de paiement' => 'texte', 'Montant' => 'montant'],
+                collect($g['paiements'])->map(fn ($montant, $mode) => [$mode, $montant])->values()->all(),
+                'Paiements par mode',
+                ['Montant'],
+            );
+        }
+
+        if ($autorise('top-produits')) {
+            $tableaux[] = new Tableau(
+                ['Produit' => 'texte', 'Quantité vendue' => 'nombre', 'Montant' => 'montant'],
+                $this->topProduits($debut, $fin)->map(fn ($l) => [$l->produit?->name ?? '—', (float) $l->quantite_vendue, (float) $l->montant_vendu])->all(),
+                'Top 5 des produits',
+            );
+        }
+
+        if ($autorise('caisses')) {
+            $tableaux[] = new Tableau(
+                ['Caisse' => 'texte', 'Session ouverte par' => 'texte', 'Depuis' => 'dateheure', 'Solde' => 'montant'],
+                $this->caisses()->map(function (Caisse $c) {
+                    $session = $c->sessions->first();
+                    return [$c->nom, $session?->user?->name, $session?->created_at, (float) $c->solde_actuel];
+                })->all(),
+                'Caisses (à l\'instant)',
+                ['Solde'],
+            );
+        }
+
+        if ($autorise('depenses')) {
+            $d = $this->depenses($debut, $fin);
+            $tableaux[] = new Tableau(
+                ['Dépenses' => 'texte', 'Nombre' => 'nombre', 'Montant' => 'montant'],
+                [
+                    ['Payées sur la période', null, $d['payees']],
+                    ['À valider', $d['aValider']['nb'], $d['aValider']['total']],
+                    ['Validées, à payer', $d['aPayer']['nb'], $d['aPayer']['total']],
+                ],
+                'Dépenses',
+            );
+        }
+
+        if ($autorise('pertes')) {
+            $p = $this->pertes($debut, $fin);
+            $tableaux[] = new Tableau(
+                ['Pertes' => 'texte', 'Nombre' => 'nombre', 'Valeur estimée' => 'montant'],
+                [['Déclarées sur la période', $p['nb'], $p['total']]],
+                'Pertes',
+            );
+        }
+
+        if ($autorise('produits-epuises')) {
+            $tableaux[] = new Tableau(
+                ['Produit' => 'texte', 'Stock' => 'nombre', 'Unité' => 'texte'],
+                $this->produitsEpuises()->map(fn (Product $p) => [$p->name, $p->stock, $p->unite])->all(),
+                'Produits épuisés (à l\'instant)',
+            );
+        }
+
+        if ($autorise('personnel')) {
+            $pe = $this->personnel();
+            $tableaux[] = new Tableau(
+                ['Personnel' => 'texte', 'Valeur' => 'nombre', 'Montant' => 'montant'],
+                [
+                    ['Employés actifs', $pe['actifs'], null],
+                    ["Présents aujourd'hui", $pe['presents'], null],
+                    ['Congés à traiter', $pe['congesAttente'], null],
+                    ['Paies validées à payer', $pe['aPayer']['nb'], $pe['aPayer']['total']],
+                ],
+                'Personnel (à l\'instant)',
+            );
+        }
+
+        return new Export(
+            'Tableau de bord · '.self::PERIODES[$this->periode],
+            $tableaux,
+            'Période : du '.$debut->format('d/m/Y H:i').' au '.$fin->format('d/m/Y H:i'),
+        );
+    }
+
+    private static function arrondi(?float $valeur): ?float
+    {
+        return $valeur === null ? null : round($valeur, 1);
     }
 
     // ------------------------------------------------------------------

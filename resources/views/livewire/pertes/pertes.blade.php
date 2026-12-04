@@ -7,6 +7,7 @@
             <div class="block-header">
                 <h3 class="block-title">{{ $pageHeader['subtitle'] }}</h3>
                 <div class="block-options">
+                    @include('partials.export')
                     @can('Créer Perte')
                     <button wire:click="$dispatch('openModal', { component: 'pertes.modals.create-perte' })"
                         class="btn btn-sm btn-primary">

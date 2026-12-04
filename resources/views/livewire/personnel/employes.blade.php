@@ -6,6 +6,7 @@
             <div class="block-header block-header-default">
                 <h3 class="block-title">{{ $pageHeader['subtitle'] }}</h3>
                 <div class="block-options">
+                    @include('partials.export')
                     @can('Créer Employé')
                     <button type="button" wire:click="$dispatch('openModal', { component: 'personnel.modals.form-employe' })"
                         class="btn btn-sm btn-primary">

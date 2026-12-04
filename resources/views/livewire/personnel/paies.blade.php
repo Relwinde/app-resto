@@ -7,6 +7,7 @@
             <div class="block-header block-header-default">
                 <h3 class="block-title">{{ $pageHeader['subtitle'] }}</h3>
                 <div class="block-options">
+                    @include('partials.export')
                     @can('Préparer Paie')
                     <button type="button" wire:click="$dispatch('openModal', { component: 'personnel.modals.preparer-paie' })" class="btn btn-sm btn-primary">
                         <i class="fa fa-calculator mr-1"></i> Préparer la paie

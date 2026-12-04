@@ -12,6 +12,7 @@
         "laravel/sanctum": "^4.5",
         "laravel/tinker": "^3.0",
         "livewire/livewire": "^3.8",
+        "openspout/openspout": "^5.15",
         "spatie/laravel-permission": "^6.25",
         "wire-elements/modal": "^3.0"
     },

@@ -2,7 +2,11 @@
 
 namespace App\Livewire\Personnel;
 
+use App\Livewire\Concerns\Exportable;
 use App\Models\Employe;
+use App\Support\Export\Export;
+use App\Support\Export\Tableau;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\On;
 use Livewire\Component;
@@ -10,6 +14,7 @@ use Livewire\WithPagination;
 
 class Employes extends Component
 {
+    use Exportable;
     use WithPagination;
 
     public string $search = '';
@@ -46,20 +51,7 @@ class Employes extends Component
     {
         Gate::authorize('Voir Personnel');
 
-        $employes = Employe::query()
-            ->when($this->statut !== '', fn ($q) => $q->where('statut', $this->statut))
-            ->when($this->type !== '', fn ($q) => $q->where('type_remuneration', $this->type))
-            ->when($this->search !== '', function ($q) {
-                $q->where(function ($q) {
-                    $q->where('nom', 'like', "%{$this->search}%")
-                      ->orWhere('prenom', 'like', "%{$this->search}%")
-                      ->orWhere('matricule', 'like', "%{$this->search}%")
-                      ->orWhere('poste', 'like', "%{$this->search}%")
-                      ->orWhere('telephone', 'like', "%{$this->search}%");
-                });
-            })
-            ->orderBy('nom')->orderBy('prenom')
-            ->paginate(15);
+        $employes = $this->requete()->paginate(15);
 
         return view('livewire.personnel.employes', [
             'employes'   => $employes,
@@ -73,5 +65,60 @@ class Employes extends Component
                 ],
             ],
         ])->layout('components.layouts.app', ['title' => 'Employés']);
+    }
+
+    /** Employés selon la recherche et les filtres (liste et export). */
+    private function requete(): Builder
+    {
+        return Employe::query()
+            ->when($this->statut !== '', fn ($q) => $q->where('statut', $this->statut))
+            ->when($this->type !== '', fn ($q) => $q->where('type_remuneration', $this->type))
+            ->when($this->search !== '', function ($q) {
+                $q->where(function ($q) {
+                    $q->where('nom', 'like', "%{$this->search}%")
+                      ->orWhere('prenom', 'like', "%{$this->search}%")
+                      ->orWhere('matricule', 'like', "%{$this->search}%")
+                      ->orWhere('poste', 'like', "%{$this->search}%")
+                      ->orWhere('telephone', 'like', "%{$this->search}%");
+                });
+            })
+            ->orderBy('nom')->orderBy('prenom')->orderBy('id');
+    }
+
+    protected function export(): Export
+    {
+        Gate::authorize('Voir Personnel');
+
+        $lignes = $this->requete()->lazy(500)->map(fn (Employe $e) => [
+            $e->matricule,
+            $e->nom,
+            $e->prenom,
+            $e->poste,
+            $e->telephone,
+            $e->date_embauche,
+            $e->date_depart,
+            Employe::TYPES[$e->type_remuneration] ?? $e->type_remuneration,
+            (float) $e->salaire_base,
+            $e->statut === 'actif' ? 'Actif' : 'Parti',
+        ]);
+
+        return new Export('Employés', [
+            new Tableau([
+                'Matricule'           => 'texte',
+                'Nom'                 => 'texte',
+                'Prénom'              => 'texte',
+                'Poste'               => 'texte',
+                'Téléphone'           => 'texte',
+                'Embauche'            => 'date',
+                'Départ'              => 'date',
+                'Rémunération'        => 'texte',
+                'Salaire (mois/jour)' => 'montant',
+                'Statut'              => 'texte',
+            ], $lignes),
+        ], Export::filtres([
+            'Recherche'    => $this->search,
+            'Statut'       => ['actif' => 'Actifs', 'parti' => 'Partis'][$this->statut] ?? null,
+            'Rémunération' => Employe::TYPES[$this->type] ?? null,
+        ]));
     }
 }

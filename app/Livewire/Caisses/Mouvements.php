@@ -2,15 +2,34 @@
 
 namespace App\Livewire\Caisses;
 
+use App\Livewire\Concerns\Exportable;
 use App\Models\Caisse;
 use App\Models\MouvementCaisse;
+use App\Support\Export\Export;
+use App\Support\Export\Tableau;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Component;
 use Livewire\WithPagination;
 
 class Mouvements extends Component
 {
+    use Exportable;
     use WithPagination;
+
+    public const TYPES = [
+        'encaissement'      => 'Encaissement',
+        'ouverture'         => 'Ouverture',
+        'fermeture'         => 'Fermeture',
+        'depot'             => 'Dépôt',
+        'retrait'           => 'Retrait',
+        'depense'           => 'Dépense',
+        'approvisionnement' => 'Approvisionnement',
+        'remboursement'     => 'Remboursement',
+    ];
+
+    /** Types qui font sortir de l'argent de la caisse (affichés en négatif). */
+    public const SORTIES = ['retrait', 'depense', 'approvisionnement'];
 
     public string $caisse_id = '';
     public string $type      = '';
@@ -37,13 +56,7 @@ class Mouvements extends Component
             ? Caisse::find($this->caisse_id)
             : Caisse::where('statut', 'active')->first();
 
-        $mouvements = MouvementCaisse::with(['caisse', 'commande', 'user'])
-            ->when($this->caisse_id, fn ($q) => $q->where('caisse_id', $this->caisse_id))
-            ->when($this->type, fn ($q) => $q->where('type', $this->type))
-            ->when($this->dateMin, fn ($q) => $q->whereDate('created_at', '>=', $this->dateMin))
-            ->when($this->dateMax, fn ($q) => $q->whereDate('created_at', '<=', $this->dateMax))
-            ->orderBy('created_at', 'desc')
-            ->paginate(20);
+        $mouvements = $this->requete()->with(['caisse', 'commande', 'user'])->paginate(20);
 
         $caisses       = Caisse::orderBy('nom')->get();
         $caisseEspeces = Caisse::where('type', 'especes')->where('statut', 'active')->first();
@@ -61,5 +74,64 @@ class Mouvements extends Component
 
         return view('livewire.caisses.mouvements', compact('mouvements', 'caisses', 'caisse', 'caisseEspeces', 'caisseMobile', 'pageHeader'))
             ->layout('components.layouts.app', ['title' => 'Journal de caisse']);
+    }
+
+    /** Mouvements selon les filtres de l'écran (liste et export). */
+    private function requete(): Builder
+    {
+        return MouvementCaisse::query()
+            ->when($this->caisse_id, fn ($q) => $q->where('caisse_id', $this->caisse_id))
+            ->when($this->type, fn ($q) => $q->where('type', $this->type))
+            ->when($this->dateMin, fn ($q) => $q->whereDate('created_at', '>=', $this->dateMin))
+            ->when($this->dateMax, fn ($q) => $q->whereDate('created_at', '<=', $this->dateMax))
+            ->orderBy('created_at', 'desc')
+            ->orderBy('id', 'desc');
+    }
+
+    protected function export(): Export
+    {
+        Gate::authorize('Voir Journal Caisse');
+
+        $lignes = $this->requete()
+            ->with(['caisse:id,nom', 'commande:id,numero', 'user:id,name'])
+            ->lazy(500)
+            ->map(function (MouvementCaisse $m) {
+                $sortie = in_array($m->type, self::SORTIES, true);
+
+                return [
+                    $m->created_at,
+                    $m->caisse?->nom,
+                    self::TYPES[$m->type] ?? $m->type,
+                    $m->commande?->numero,
+                    ['especes' => 'Espèces', 'mobile_money' => 'Mobile Money'][$m->mode_paiement] ?? null,
+                    (float) $m->solde_avant,
+                    $sortie ? null : (float) $m->montant,
+                    $sortie ? (float) $m->montant : null,
+                    (float) $m->solde_apres,
+                    $m->user?->name,
+                    $m->note,
+                ];
+            });
+
+        return new Export('Journal de caisse', [
+            new Tableau([
+                'Date'        => 'dateheure',
+                'Caisse'      => 'texte',
+                'Type'        => 'texte',
+                'Commande'    => 'texte',
+                'Mode'        => 'texte',
+                'Solde avant' => 'montant',
+                'Entrée'      => 'montant',
+                'Sortie'      => 'montant',
+                'Solde après' => 'montant',
+                'Caissier'    => 'texte',
+                'Note'        => 'texte',
+            ], $lignes, sommer: ['Entrée', 'Sortie']),
+        ], Export::filtres([
+            'Caisse' => $this->caisse_id ? Caisse::find($this->caisse_id)?->nom : null,
+            'Type'   => self::TYPES[$this->type] ?? null,
+            'Du'     => Export::date($this->dateMin),
+            'Au'     => Export::date($this->dateMax),
+        ]));
     }
 }

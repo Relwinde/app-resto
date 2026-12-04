@@ -6,6 +6,7 @@
             <div class="block-header block-header-default">
                 <h3 class="block-title">Bons de caisse</h3>
                 <div class="block-options">
+                    @include('partials.export')
                     @can('Créer Dépense')
                     <button type="button"
                         wire:click="$dispatch('openModal', { component: 'caisses.modals.create-depense' })"

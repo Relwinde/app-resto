@@ -7,6 +7,7 @@
             <div class="block-header">
                 <h3 class="block-title">{{ $pageHeader['subtitle'] }}</h3>
                 <div class="block-options">
+                    @include('partials.export')
                     @can('Créer Produit')
                     <button wire:click="$dispatch('openModal', { component: 'produits.modals.create-produit' })"
                         class="btn btn-sm btn-primary">

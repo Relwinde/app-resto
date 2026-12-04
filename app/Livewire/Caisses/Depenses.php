@@ -2,7 +2,11 @@
 
 namespace App\Livewire\Caisses;
 
+use App\Livewire\Concerns\Exportable;
 use App\Models\Depense;
+use App\Support\Export\Export;
+use App\Support\Export\Tableau;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\On;
 use Livewire\Component;
@@ -10,7 +14,15 @@ use Livewire\WithPagination;
 
 class Depenses extends Component
 {
+    use Exportable;
     use WithPagination;
+
+    public const STATUTS = [
+        'edite'      => 'Édité',
+        'en_attente' => 'En attente',
+        'valide'     => 'Validé',
+        'paye'       => 'Payé',
+    ];
 
     public string $search = '';
     public string $statut = '';
@@ -81,12 +93,7 @@ class Depenses extends Component
     {
         Gate::authorize('Voir Dépenses');
 
-        $depenses = Depense::with(['caisse', 'user', 'validePar', 'payePar', 'files'])
-            ->when($this->search, fn ($q) => $q->where('motif', 'like', "%{$this->search}%")
-                ->orWhere('beneficiaire', 'like', "%{$this->search}%"))
-            ->when($this->statut, fn ($q) => $q->where('statut', $this->statut))
-            ->orderBy('created_at', 'desc')
-            ->paginate(20);
+        $depenses = $this->requete()->with(['caisse', 'user', 'validePar', 'payePar', 'files'])->paginate(20);
 
         $pageHeader = [
             'title'       => 'Dépenses',
@@ -100,5 +107,63 @@ class Depenses extends Component
 
         return view('livewire.caisses.depenses', compact('depenses', 'pageHeader'))
             ->layout('components.layouts.app', ['title' => 'Dépenses']);
+    }
+
+    /**
+     * Dépenses selon la recherche et le statut (liste et export).
+     * La recherche est groupée : sinon son orWhere annulait le filtre de statut et l'exclusion des bons supprimés.
+     */
+    private function requete(): Builder
+    {
+        return Depense::query()
+            ->when($this->search, fn ($q) => $q->where(fn ($q2) => $q2
+                ->where('motif', 'like', "%{$this->search}%")
+                ->orWhere('beneficiaire', 'like', "%{$this->search}%")))
+            ->when($this->statut, fn ($q) => $q->where('statut', $this->statut))
+            ->orderBy('created_at', 'desc')
+            ->orderBy('id', 'desc');
+    }
+
+    protected function export(): Export
+    {
+        Gate::authorize('Voir Dépenses');
+
+        $lignes = $this->requete()
+            ->with(['caisse:id,nom', 'user:id,name', 'validePar:id,name', 'payePar:id,name'])
+            ->lazy(500)
+            ->map(fn (Depense $d) => [
+                $d->created_at,
+                $d->motif,
+                $d->beneficiaire,
+                (float) $d->montant,
+                self::STATUTS[$d->statut] ?? $d->statut,
+                $d->user?->name,
+                $d->validePar?->name,
+                $d->valide_le,
+                $d->caisse?->nom,
+                $d->payePar?->name,
+                $d->paye_le,
+                $d->note,
+            ]);
+
+        return new Export('Dépenses', [
+            new Tableau([
+                'Date'         => 'dateheure',
+                'Motif'        => 'texte',
+                'Bénéficiaire' => 'texte',
+                'Montant'      => 'montant',
+                'Statut'       => 'texte',
+                'Créé par'     => 'texte',
+                'Validé par'   => 'texte',
+                'Validé le'    => 'dateheure',
+                'Caisse'       => 'texte',
+                'Payé par'     => 'texte',
+                'Payé le'      => 'dateheure',
+                'Note'         => 'texte',
+            ], $lignes, sommer: ['Montant']),
+        ], Export::filtres([
+            'Recherche' => $this->search,
+            'Statut'    => self::STATUTS[$this->statut] ?? null,
+        ]));
     }
 }

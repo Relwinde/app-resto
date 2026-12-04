@@ -2,7 +2,11 @@
 
 namespace App\Livewire\Produits;
 
+use App\Livewire\Concerns\Exportable;
 use App\Models\Product;
+use App\Support\Export\Export;
+use App\Support\Export\Tableau;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Component;
 use Livewire\Attributes\On;
@@ -10,6 +14,7 @@ use Livewire\WithPagination;
 
 class Produits extends Component
 {
+    use Exportable;
     use WithPagination;
 
     public string $search = '';
@@ -41,10 +46,7 @@ class Produits extends Component
     {
         Gate::authorize('Voir Produits');
 
-        $produits = Product::with('category')
-            ->where('name', 'like', "%{$this->search}%")
-            ->orderBy('name')
-            ->paginate(10);
+        $produits = $this->requete()->with('category')->paginate(10);
 
         $pageHeader = [
             'title'       => 'Produits',
@@ -59,5 +61,54 @@ class Produits extends Component
             'produits'   => $produits,
             'pageHeader' => $pageHeader,
         ])->layout('components.layouts.app', ['title' => 'Produits']);
+    }
+
+    /** Produits selon la recherche (liste et export). */
+    private function requete(): Builder
+    {
+        return Product::query()
+            ->where('name', 'like', "%{$this->search}%")
+            ->orderBy('name')
+            ->orderBy('id');
+    }
+
+    protected function export(): Export
+    {
+        Gate::authorize('Voir Produits');
+
+        // Stock : même règle que Product::stock_actuel (entrées et sorties de stock − ventes payées), en une requête.
+        $lignes = $this->requete()
+            ->with('category:id,name')
+            ->withSum('stockMovements as entrees', 'quantite')
+            ->withSum(['commandeItems as vendus' => fn ($q) => $q->whereHas('commande', fn ($c) => $c->where('statut', 'payee'))], 'quantite')
+            ->lazy(500)
+            ->map(function (Product $p) {
+                $stock  = $p->is_suppliable ? (float) $p->entrees - (float) $p->vendus : null;
+                $valeur = $stock !== null && $p->prix_achat !== null ? max($stock, 0) * (float) $p->prix_achat : null;
+
+                return [
+                    $p->name,
+                    $p->category?->name,
+                    $p->unite,
+                    $p->prix_achat !== null ? (float) $p->prix_achat : null,
+                    (float) $p->prix_vente,
+                    $p->is_suppliable ? 'Oui' : 'Non',
+                    $stock,
+                    $valeur,
+                ];
+            });
+
+        return new Export('Produits', [
+            new Tableau([
+                'Produit'           => 'texte',
+                'Catégorie'         => 'texte',
+                'Unité'             => 'texte',
+                "Prix d'achat"      => 'montant',
+                'Prix de vente'     => 'montant',
+                'Suivi en stock'    => 'texte',
+                'Stock'             => 'nombre',
+                'Valeur du stock'   => 'montant',
+            ], $lignes, sommer: ['Valeur du stock']),
+        ], Export::filtres(['Recherche' => $this->search]));
     }
 }

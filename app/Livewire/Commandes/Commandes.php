@@ -2,7 +2,11 @@
 
 namespace App\Livewire\Commandes;
 
+use App\Livewire\Concerns\Exportable;
 use App\Models\Commande;
+use App\Support\Export\Export;
+use App\Support\Export\Tableau;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\On;
 use Livewire\Component;
@@ -10,7 +14,18 @@ use Livewire\WithPagination;
 
 class Commandes extends Component
 {
+    use Exportable;
     use WithPagination;
+
+    public const STATUTS = [
+        'en_attente'     => 'En attente',
+        'en_preparation' => 'En préparation',
+        'servie'         => 'Servie',
+        'payee'          => 'Payée',
+        'annulee'        => 'Annulée',
+    ];
+
+    public const MODES = ['especes' => 'Espèces', 'mobile_money' => 'Mobile Money'];
 
     public string $search  = '';
     public string $statut  = '';
@@ -33,19 +48,7 @@ class Commandes extends Component
     {
         Gate::authorize('Voir Commandes');
 
-        $commandes = Commande::with(['caisse', 'user', 'items'])
-            ->when($this->search, function ($q) {
-                $q->where(function ($q2) {
-                    $q2->where('numero', 'like', "%{$this->search}%")
-                       ->orWhere('client_nom', 'like', "%{$this->search}%")
-                       ->orWhere('table_numero', 'like', "%{$this->search}%");
-                });
-            })
-            ->when($this->statut, fn ($q) => $q->where('statut', $this->statut))
-            ->when($this->dateMin, fn ($q) => $q->whereDate('created_at', '>=', $this->dateMin))
-            ->when($this->dateMax, fn ($q) => $q->whereDate('created_at', '<=', $this->dateMax))
-            ->orderBy('created_at', 'desc')
-            ->paginate(15);
+        $commandes = $this->requete()->with(['caisse', 'user', 'items'])->paginate(15);
 
         $pageHeader = [
             'title'       => 'Commandes',
@@ -58,6 +61,64 @@ class Commandes extends Component
 
         return view('livewire.commandes.commandes', compact('commandes', 'pageHeader'))
             ->layout('components.layouts.app', ['title' => 'Commandes']);
+    }
+
+    /** Commandes selon la recherche et les filtres de l'écran (liste et export). */
+    private function requete(): Builder
+    {
+        return Commande::query()
+            ->when($this->search, function ($q) {
+                $q->where(function ($q2) {
+                    $q2->where('numero', 'like', "%{$this->search}%")
+                       ->orWhere('client_nom', 'like', "%{$this->search}%")
+                       ->orWhere('table_numero', 'like', "%{$this->search}%");
+                });
+            })
+            ->when($this->statut, fn ($q) => $q->where('statut', $this->statut))
+            ->when($this->dateMin, fn ($q) => $q->whereDate('created_at', '>=', $this->dateMin))
+            ->when($this->dateMax, fn ($q) => $q->whereDate('created_at', '<=', $this->dateMax))
+            ->orderBy('created_at', 'desc')
+            ->orderBy('id', 'desc');
+    }
+
+    protected function export(): Export
+    {
+        Gate::authorize('Voir Commandes');
+
+        $lignes = $this->requete()
+            ->with(['user:id,name', 'mouvement:id,commande_id,mode_paiement'])
+            ->withSum('items as nb_articles', 'quantite')
+            ->lazy(500)
+            ->map(fn (Commande $c) => [
+                $c->numero,
+                $c->created_at,
+                self::STATUTS[$c->statut] ?? $c->statut,
+                $c->table_numero,
+                $c->client_nom,
+                $c->user?->name,
+                (float) $c->nb_articles,
+                (float) $c->montant_total,
+                self::MODES[$c->mouvement?->mode_paiement] ?? null,
+            ]);
+
+        return new Export('Commandes', [
+            new Tableau([
+                'N°'       => 'texte',
+                'Date'     => 'dateheure',
+                'Statut'   => 'texte',
+                'Table'    => 'texte',
+                'Client'   => 'texte',
+                'Serveur'  => 'texte',
+                'Articles' => 'nombre',
+                'Montant'  => 'montant',
+                'Paiement' => 'texte',
+            ], $lignes, sommer: ['Montant']),
+        ], Export::filtres([
+            'Recherche' => $this->search,
+            'Statut'    => self::STATUTS[$this->statut] ?? null,
+            'Du'        => Export::date($this->dateMin),
+            'Au'        => Export::date($this->dateMax),
+        ]));
     }
 
     #[On('commande-annulee')]
