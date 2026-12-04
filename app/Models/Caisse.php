@@ -80,10 +80,14 @@ class Caisse extends Model
         return $mouvement;
     }
 
+    /**
+     * Enregistre dans cette caisse l'encaissement d'une commande, ou d'une part en paiement mixte.
+     * Le passage de la commande au statut « payée » revient à l'appelant (voir EncaissementCommande).
+     */
     public function encaisser(Commande $commande, array $paiement): MouvementCaisse
     {
         $soldeAvant = (float) $this->solde_actuel;
-        $montant    = (float) $commande->montant_total;
+        $montant    = (float) ($paiement['montant'] ?? $commande->montant_net);
         $soldeApres = $soldeAvant + $montant;
 
         $mouvement = $this->mouvements()->create([
@@ -102,7 +106,6 @@ class Caisse extends Model
         ]);
 
         $this->update(['solde_actuel' => $soldeApres]);
-        $commande->update(['statut' => 'payee']);
 
         return $mouvement;
     }

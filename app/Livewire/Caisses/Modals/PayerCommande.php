@@ -97,6 +97,7 @@ class PayerCommande extends ModalComponent
         ];
 
         $caisse->encaisser($commande, $paiement);
+        $commande->update(['statut' => 'payee']);
 
         $this->dispatch('commande-payee');
         $this->closeModal();

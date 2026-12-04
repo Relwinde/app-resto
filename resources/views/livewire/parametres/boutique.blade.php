@@ -133,6 +133,23 @@
                         </div>
                     </div>
 
+                    <!-- ENCAISSEMENT -->
+                    <h2 class="content-heading">Encaissement</h2>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="remise_max_pourcentage">Remise maximale (%)</label>
+                                <input wire:model="remise_max_pourcentage" type="number" min="0" max="100" step="0.01"
+                                    class="form-control form-control-alt" id="remise_max_pourcentage">
+                                <small class="form-text text-muted">
+                                    Plafond des remises accordées à l'encaissement, en pourcentage du total de la commande.
+                                    Seuls les rôles ayant la permission « Appliquer Remise » peuvent en faire.
+                                </small>
+                                @error('remise_max_pourcentage') <div class="text-danger small">{{ $message }}</div> @enderror
+                            </div>
+                        </div>
+                    </div>
+
                 </div>
             </div>
         </form>

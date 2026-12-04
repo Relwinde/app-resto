@@ -38,7 +38,7 @@ Route::get('/caisse/depenses', Depenses::class)->name('caisse.depenses')->middle
 Route::get('/commandes', Commandes::class)->name('commandes')->middleware('auth');
 Route::get('/commandes/{commande}/recu', function (App\Models\Commande $commande) {
     Gate::authorize('Voir Détail Commande');
-    $commande->loadMissing(['items.produit', 'caisse', 'user', 'mouvement']);
+    $commande->loadMissing(['items.produit', 'caisse', 'user', 'mouvements']);
     return view('commandes.recu', compact('commande'));
 })->name('commandes.recu')->middleware('auth');
 Route::get('/utilisateurs', Utilisateurs::class)->name('utilisateurs')->middleware('auth');

@@ -26,7 +26,7 @@ class PermissionSeeder extends Seeder
             'Voir Pertes', 'Créer Perte', 'Modifier Perte', 'Supprimer Perte',
             // Caisse
             'Voir Caisse', 'Ouvrir Session Caisse', 'Fermer Session Caisse',
-            'Enregistrer Commande', 'Encaisser Commande', 'Voir Sessions Caisse',
+            'Enregistrer Commande', 'Encaisser Commande', 'Appliquer Remise', 'Voir Sessions Caisse',
             'Voir Activité Caisse', 'Changer Statut Commande', 'Enregistrer Dépôt',
             // Commandes
             'Voir Commandes', 'Voir Détail Commande', 'Annuler Commande',

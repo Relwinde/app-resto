@@ -83,7 +83,12 @@
                                         @endif
                                     </td>
                                     <td class="text-center">{{ $commande->items->count() }}</td>
-                                    <td class="text-right font-w600">{{ number_format($commande->montant_total, 0, ',', ' ') }} FCFA</td>
+                                    <td class="text-right font-w600">
+                                        @if ((float) $commande->remise_montant > 0)
+                                            <del class="text-muted font-w400 font-size-sm d-block">{{ number_format($commande->montant_total, 0, ',', ' ') }}</del>
+                                        @endif
+                                        {{ number_format($commande->montant_net, 0, ',', ' ') }} FCFA
+                                    </td>
                                     <td>{{ $commande->user->name }}</td>
                                     <td>{{ $commande->created_at->format('d/m/Y H:i') }}</td>
                                     <td class="text-center">

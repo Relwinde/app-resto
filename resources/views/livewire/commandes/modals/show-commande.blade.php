@@ -73,47 +73,70 @@
                                 @endforeach
                             </tbody>
                             <tfoot>
+                                @if ((float) $commande->remise_montant > 0)
+                                    <tr>
+                                        <td colspan="3" class="text-right">Sous-total</td>
+                                        <td class="text-right">{{ number_format($commande->montant_total, 0, ',', ' ') }} FCFA</td>
+                                    </tr>
+                                    <tr>
+                                        <td colspan="3" class="text-right text-danger">
+                                            Remise{{ $commande->remise_type === 'pourcentage' ? ' (' . rtrim(rtrim(number_format((float) $commande->remise_valeur, 2, ',', ''), '0'), ',') . ' %)' : '' }}
+                                            @if ($commande->remisePar)
+                                                <small class="text-muted">— accordée par {{ $commande->remisePar->name }}</small>
+                                            @endif
+                                        </td>
+                                        <td class="text-right text-danger">− {{ number_format($commande->remise_montant, 0, ',', ' ') }} FCFA</td>
+                                    </tr>
+                                @endif
                                 <tr>
-                                    <td colspan="3" class="text-right font-w700">TOTAL</td>
-                                    <td class="text-right font-w700 text-success">{{ number_format($commande->montant_total, 0, ',', ' ') }} FCFA</td>
+                                    <td colspan="3" class="text-right font-w700">{{ (float) $commande->remise_montant > 0 ? 'NET À PAYER' : 'TOTAL' }}</td>
+                                    <td class="text-right font-w700 text-success">{{ number_format($commande->montant_net, 0, ',', ' ') }} FCFA</td>
                                 </tr>
                             </tfoot>
                         </table>
                     </div>
                 </div>
 
-                @if ($commande->mouvement)
+                @if ($commande->mouvements->isNotEmpty())
                     <div class="row mb-4">
                         <div class="col-12">
-                            <p class="font-w600 mb-2">Paiement</p>
-                            <div class="row">
-                                <div class="col-sm-3">
-                                    <p class="text-muted small mb-1">Mode</p>
-                                    <p class="mb-0">
-                                        {{ $commande->mouvement->mode_paiement === 'especes' ? 'Espèces' : 'Mobile Money' }}
-                                    </p>
-                                </div>
-                                @if ($commande->mouvement->montant_recu)
-                                    <div class="col-sm-3">
-                                        <p class="text-muted small mb-1">Reçu</p>
-                                        <p class="mb-0">{{ number_format($commande->mouvement->montant_recu, 0, ',', ' ') }} FCFA</p>
-                                    </div>
-                                    <div class="col-sm-3">
-                                        <p class="text-muted small mb-1">Monnaie rendue</p>
-                                        <p class="mb-0">{{ number_format($commande->mouvement->monnaie_rendue, 0, ',', ' ') }} FCFA</p>
-                                    </div>
+                            <p class="font-w600 mb-2">
+                                Paiement
+                                @if ($commande->mouvements->count() > 1)
+                                    <span class="badge badge-info ml-1">Mixte</span>
                                 @endif
-                                @if ($commande->mouvement->reference_mobile)
+                            </p>
+                            @foreach ($commande->mouvements as $paiement)
+                                <div class="row {{ ! $loop->last ? 'mb-3 pb-3 border-bottom' : '' }}">
                                     <div class="col-sm-3">
-                                        <p class="text-muted small mb-1">Référence</p>
-                                        <p class="mb-0">{{ $commande->mouvement->reference_mobile }}</p>
+                                        <p class="text-muted small mb-1">Mode</p>
+                                        <p class="mb-0">{{ \App\Models\Commande::MODES[$paiement->mode_paiement] ?? $paiement->mode_paiement }}</p>
                                     </div>
-                                @endif
-                                <div class="col-sm-3">
-                                    <p class="text-muted small mb-1">Date</p>
-                                    <p class="mb-0">{{ $commande->mouvement->created_at->format('d/m/Y H:i') }}</p>
+                                    <div class="col-sm-3">
+                                        <p class="text-muted small mb-1">Montant</p>
+                                        <p class="mb-0 font-w600">{{ number_format($paiement->montant, 0, ',', ' ') }} FCFA</p>
+                                    </div>
+                                    @if ($paiement->montant_recu)
+                                        <div class="col-sm-3">
+                                            <p class="text-muted small mb-1">Reçu / rendu</p>
+                                            <p class="mb-0">
+                                                {{ number_format($paiement->montant_recu, 0, ',', ' ') }}
+                                                / {{ number_format($paiement->monnaie_rendue, 0, ',', ' ') }} FCFA
+                                            </p>
+                                        </div>
+                                    @endif
+                                    @if ($paiement->reference_mobile)
+                                        <div class="col-sm-3">
+                                            <p class="text-muted small mb-1">Référence</p>
+                                            <p class="mb-0">{{ $paiement->reference_mobile }}</p>
+                                        </div>
+                                    @endif
+                                    <div class="col-sm-3">
+                                        <p class="text-muted small mb-1">Date</p>
+                                        <p class="mb-0">{{ $paiement->created_at->format('d/m/Y H:i') }}</p>
+                                    </div>
                                 </div>
-                            </div>
+                            @endforeach
                         </div>
                     </div>
                 @endif

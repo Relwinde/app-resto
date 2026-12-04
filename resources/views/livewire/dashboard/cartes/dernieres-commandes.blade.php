@@ -22,7 +22,7 @@
                                 @endcan
                             </td>
                             <td class="text-muted">{{ $commande->created_at->format('d/m H:i') }}</td>
-                            <td class="text-right">{{ $fcfa($commande->montant_total) }}</td>
+                            <td class="text-right">{{ $fcfa($commande->montant_net) }}</td>
                             <td class="text-right"><span class="badge badge-{{ $couleur }}">{{ $libelle }}</span></td>
                         </tr>
                     @endforeach

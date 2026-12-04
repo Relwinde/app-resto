@@ -12,6 +12,7 @@ class Boutique extends Model
         'nom'          => 'Le Sénévé',
         'slogan'       => 'Restaurant',
         'message_recu' => 'Merci de votre visite !',
+        'remise_max_pourcentage' => 100,
     ];
 
     protected $fillable = [
@@ -25,6 +26,11 @@ class Boutique extends Model
         'ifu',
         'rccm',
         'message_recu',
+        'remise_max_pourcentage',
+    ];
+
+    protected $casts = [
+        'remise_max_pourcentage' => 'decimal:2',
     ];
 
     /**

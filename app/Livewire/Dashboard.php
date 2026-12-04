@@ -380,7 +380,8 @@ class Dashboard extends Component
         $agreger = function (CarbonImmutable $d, CarbonImmutable $f): array {
             $ligne = $this->encaissements($d, $f)
                 ->toBase()
-                ->selectRaw('COUNT(*) as nb, COALESCE(SUM(montant), 0) as total')
+                // Une commande payée en mixte a un encaissement par mode : on compte les commandes.
+                ->selectRaw('COUNT(DISTINCT commande_id) as nb, COALESCE(SUM(montant), 0) as total')
                 ->first();
 
             $nb    = (int) $ligne->nb;
@@ -478,14 +479,18 @@ class Dashboard extends Component
     {
         return CommandeProduit::query()
             ->join('commandes', 'commandes.id', '=', 'commande_produits.commande_id')
-            ->join('mouvements_caisse', function ($join) {
-                $join->on('mouvements_caisse.commande_id', '=', 'commandes.id')
-                    ->where('mouvements_caisse.type', 'encaissement')
-                    ->whereNull('mouvements_caisse.deleted_at');
-            })
             ->whereNull('commandes.deleted_at')
             ->where('commandes.statut', 'payee')
-            ->whereBetween('mouvements_caisse.created_at', [$debut, $fin])
+            // whereExists et non join : une commande payée en mixte a deux encaissements,
+            // une jointure doublerait ses quantités.
+            ->whereExists(function ($q) use ($debut, $fin) {
+                $q->selectRaw('1')
+                    ->from('mouvements_caisse')
+                    ->whereColumn('mouvements_caisse.commande_id', 'commandes.id')
+                    ->where('mouvements_caisse.type', 'encaissement')
+                    ->whereNull('mouvements_caisse.deleted_at')
+                    ->whereBetween('mouvements_caisse.created_at', [$debut, $fin]);
+            })
             ->groupBy('commande_produits.product_id')
             ->selectRaw('commande_produits.product_id, SUM(commande_produits.quantite) as quantite_vendue, SUM(commande_produits.sous_total) as montant_vendu')
             ->orderByDesc('montant_vendu')
@@ -499,7 +504,7 @@ class Dashboard extends Component
         return Commande::query()
             ->latest()
             ->limit(6)
-            ->get(['id', 'numero', 'statut', 'montant_total', 'created_at']);
+            ->get(['id', 'numero', 'statut', 'montant_total', 'remise_montant', 'created_at']);
     }
 
     private function caisses(): Collection

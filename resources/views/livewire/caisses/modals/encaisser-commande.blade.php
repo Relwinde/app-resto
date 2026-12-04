@@ -40,10 +40,26 @@
                         @endforeach
                     </tbody>
                     <tfoot>
+                        @if ($remise > 0)
+                            <tr class="border-top">
+                                <td colspan="2" class="pl-0 font-size-sm">Sous-total</td>
+                                <td class="text-right pr-0 font-size-sm">
+                                    {{ number_format($brut, 0, ',', ' ') }} FCFA
+                                </td>
+                            </tr>
+                            <tr>
+                                <td colspan="2" class="pl-0 font-size-sm text-danger">
+                                    Remise{{ $remise_type === 'pourcentage' ? ' (' . rtrim(rtrim(number_format((float) $remise_valeur, 2, ',', ''), '0'), ',') . ' %)' : '' }}
+                                </td>
+                                <td class="text-right pr-0 font-size-sm text-danger">
+                                    − {{ number_format($remise, 0, ',', ' ') }} FCFA
+                                </td>
+                            </tr>
+                        @endif
                         <tr class="border-top">
-                            <td colspan="2" class="pl-0 font-w700 font-size-h5">Total</td>
+                            <td colspan="2" class="pl-0 font-w700 font-size-h5">{{ $remise > 0 ? 'Net à payer' : 'Total' }}</td>
                             <td class="text-right pr-0 font-w700 font-size-h5 text-success">
-                                {{ number_format($commande->montant_total, 0, ',', ' ') }} FCFA
+                                {{ number_format($net, 0, ',', ' ') }} FCFA
                             </td>
                         </tr>
                     </tfoot>
@@ -55,7 +71,7 @@
                 <label class="font-w600">Mode de paiement</label>
                 <div class="d-flex gap-3">
                     <div class="custom-control custom-radio custom-control-inline">
-                        <input type="radio"name="mode_paiement" id="mode_especes" wire:model.live="mode_paiement"
+                        <input type="radio" name="mode_paiement" id="mode_especes" wire:model.live="mode_paiement"
                             value="especes" class="custom-control-input form-control">
                         <label class="custom-control-label" for="mode_especes">
                             <i class="fa fa-coins mr-1"></i> Espèces
@@ -68,31 +84,39 @@
                             <i class="fa fa-mobile-alt mr-1"></i> Mobile Money
                         </label>
                     </div>
+                    <div class="custom-control custom-radio custom-control-inline">
+                        <input type="radio" name="mode_paiement" id="mode_mixte" wire:model.live="mode_paiement"
+                            value="mixte" class="custom-control-input form-control">
+                        <label class="custom-control-label" for="mode_mixte">
+                            <i class="fa fa-random mr-1"></i> Mixte
+                        </label>
+                    </div>
                 </div>
                 @error('mode_paiement')
                     <div class="invalid-feedback d-block">{{ $message }}</div>
                 @enderror
             </div>
 
-            {{-- Champs selon le mode --}}
-            @if ($mode_paiement === 'especes')
+            {{-- Part Mobile Money (paiement mixte) --}}
+            @if ($mode_paiement === 'mixte')
                 <div class="form-group mb-3">
-                    <label class="font-w600" for="montant_recu">Montant reçu (FCFA)</label>
-                    <input type="number" id="montant_recu" wire:model.live="montant_recu"
-                        class="form-control @error('montant_recu') is-invalid @enderror"
-                        min="{{ $commande->montant_total }}" step="1" placeholder="0">
-                    @error('montant_recu')
+                    <label class="font-w600" for="montant_mobile">Part payée en Mobile Money (FCFA)</label>
+                    <input type="number" id="montant_mobile" wire:model.live.debounce.300ms="montant_mobile"
+                        class="form-control @error('montant_mobile') is-invalid @enderror"
+                        min="1" max="{{ $net }}" step="1" placeholder="0">
+                    @error('montant_mobile')
                         <div class="invalid-feedback">{{ $message }}</div>
                     @enderror
+                    @if ($partMobile > 0 && $partEspeces > 0)
+                        <small class="form-text text-muted">
+                            Reste à payer en espèces : <strong>{{ number_format($partEspeces, 0, ',', ' ') }} FCFA</strong>
+                        </small>
+                    @endif
                 </div>
+            @endif
 
-                @if ($monnaie_rendue > 0)
-                    <div class="alert alert-success py-2 mb-3">
-                        <i class="fa fa-coins mr-2"></i>
-                        Monnaie à rendre : <strong>{{ number_format($monnaie_rendue, 0, ',', ' ') }} FCFA</strong>
-                    </div>
-                @endif
-            @else
+            {{-- Référence Mobile Money --}}
+            @if ($mode_paiement !== 'especes')
                 <div class="form-group mb-3">
                     <label class="font-w600" for="reference_mobile">Référence transaction (optionnel)</label>
                     <input type="text" id="reference_mobile" wire:model="reference_mobile"
@@ -103,6 +127,63 @@
                     @enderror
                 </div>
             @endif
+
+            {{-- Espèces : montant reçu et monnaie --}}
+            @if ($mode_paiement !== 'mobile_money' && $partEspeces > 0)
+                <div class="form-group mb-3">
+                    <label class="font-w600" for="montant_recu">
+                        Montant reçu en espèces (FCFA)
+                        @if ($mode_paiement === 'mixte')
+                            <small class="text-muted font-w400">— à payer : {{ number_format($partEspeces, 0, ',', ' ') }} FCFA</small>
+                        @endif
+                    </label>
+                    <input type="number" id="montant_recu" wire:model.live.debounce.300ms="montant_recu"
+                        class="form-control @error('montant_recu') is-invalid @enderror"
+                        min="{{ $partEspeces }}" step="1" placeholder="0">
+                    @error('montant_recu')
+                        <div class="invalid-feedback">{{ $message }}</div>
+                    @enderror
+                </div>
+
+                @if ($monnaie > 0)
+                    <div class="alert alert-success py-2 mb-3">
+                        <i class="fa fa-coins mr-2"></i>
+                        Monnaie à rendre : <strong>{{ number_format($monnaie, 0, ',', ' ') }} FCFA</strong>
+                    </div>
+                @endif
+            @endif
+
+            {{-- Remise --}}
+            @can('Appliquer Remise')
+                <div class="form-group mb-3">
+                    <label class="font-w600" for="remise_valeur">
+                        Remise (optionnel)
+                        @if ($remiseMax < 100)
+                            <small class="text-muted font-w400">— maximum {{ rtrim(rtrim(number_format($remiseMax, 2, ',', ''), '0'), ',') }} %</small>
+                        @endif
+                    </label>
+                    <div class="input-group">
+                        <input type="number" id="remise_valeur" wire:model.live.debounce.300ms="remise_valeur"
+                            class="form-control @error('remise_valeur') is-invalid @enderror"
+                            min="0" {{ $remise_type === 'pourcentage' ? 'max=100' : '' }} step="{{ $remise_type === 'pourcentage' ? '0.01' : '1' }}" placeholder="0">
+                        <div class="input-group-append">
+                            <button type="button" wire:click="$set('remise_type', 'pourcentage')"
+                                class="btn {{ $remise_type === 'pourcentage' ? 'btn-primary' : 'btn-alt-secondary' }}">%</button>
+                            <button type="button" wire:click="$set('remise_type', 'montant')"
+                                class="btn {{ $remise_type === 'montant' ? 'btn-primary' : 'btn-alt-secondary' }}">FCFA</button>
+                        </div>
+                    </div>
+                    @error('remise_valeur')
+                        <div class="invalid-feedback d-block">{{ $message }}</div>
+                    @enderror
+                </div>
+            @endcan
+
+            @error('paiement')
+                <div class="alert alert-danger py-2 mb-3">
+                    <i class="fa fa-exclamation-triangle mr-2"></i>{{ $message }}
+                </div>
+            @enderror
 
             {{-- Note --}}
             <div class="form-group mb-3">

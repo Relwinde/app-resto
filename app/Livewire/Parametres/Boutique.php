@@ -22,6 +22,7 @@ class Boutique extends Component
     public string $ifu          = '';
     public string $rccm         = '';
     public string $message_recu = '';
+    public string $remise_max_pourcentage = '100';
 
     public $logo = null;
 
@@ -33,6 +34,8 @@ class Boutique extends Component
         foreach ($boutique->getFillable() as $champ) {
             $this->{$champ} = (string) ($boutique->{$champ} ?? '');
         }
+        // « 100.00 » → « 100 »
+        $this->remise_max_pourcentage = (string) (float) ($boutique->remise_max_pourcentage ?? 100);
     }
 
     public function save(): void
@@ -51,7 +54,8 @@ class Boutique extends Component
                 'ifu'          => ['nullable', 'string', 'max:100'],
                 'rccm'         => ['nullable', 'string', 'max:100'],
                 'message_recu' => ['nullable', 'string', 'max:255'],
-                'logo'         => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:1024'],
+                'remise_max_pourcentage' => ['required', 'numeric', 'min:0', 'max:100'],
+                'logo'       => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:1024'],
             ],
             [
                 'nom.required' => 'Le nom de la boutique est obligatoire.',
@@ -60,6 +64,10 @@ class Boutique extends Component
                 'logo.image'   => 'Le logo doit être une image.',
                 'logo.mimes'   => 'Le logo doit être au format PNG, JPG ou WEBP.',
                 'logo.max'     => 'Le logo ne doit pas dépasser 1 Mo.',
+                'remise_max_pourcentage.required' => 'La remise maximale est obligatoire (100 pour ne pas limiter).',
+                'remise_max_pourcentage.numeric'  => 'La remise maximale doit être un nombre.',
+                'remise_max_pourcentage.min'      => 'La remise maximale ne peut pas être négative.',
+                'remise_max_pourcentage.max'      => 'La remise maximale ne peut pas dépasser 100 %.',
                 '*.max'        => 'Ce champ est trop long.',
             ]
         );

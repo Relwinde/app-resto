@@ -229,42 +229,56 @@
             @endforeach
         </tbody>
         <tfoot>
+            @if ((float) $commande->remise_montant > 0)
             <tr>
-                <td colspan="3">TOTAL</td>
+                <td colspan="3">Sous-total</td>
                 <td>{{ number_format($commande->montant_total, 0, ',', ' ') }} FCFA</td>
+            </tr>
+            <tr>
+                <td colspan="3">
+                    Remise{{ $commande->remise_type === 'pourcentage' ? ' (' . rtrim(rtrim(number_format((float) $commande->remise_valeur, 2, ',', ''), '0'), ',') . ' %)' : '' }}
+                </td>
+                <td>− {{ number_format($commande->remise_montant, 0, ',', ' ') }} FCFA</td>
+            </tr>
+            @endif
+            <tr>
+                <td colspan="3">{{ (float) $commande->remise_montant > 0 ? 'NET À PAYER' : 'TOTAL' }}</td>
+                <td>{{ number_format($commande->montant_net, 0, ',', ' ') }} FCFA</td>
             </tr>
         </tfoot>
     </table>
 
-    @if ($commande->mouvement)
+    @if ($commande->mouvements->isNotEmpty())
     <hr class="divider">
 
+    @foreach ($commande->mouvements as $paiement)
     <div class="meta-row">
-        <span class="label">Mode de paiement</span>
-        <span>{{ $commande->mouvement->mode_paiement === 'especes' ? 'Espèces' : 'Mobile Money' }}</span>
+        <span class="label">{{ \App\Models\Commande::MODES[$paiement->mode_paiement] ?? $paiement->mode_paiement }}</span>
+        <span>{{ number_format($paiement->montant, 0, ',', ' ') }} FCFA</span>
     </div>
 
-    @if ($commande->mouvement->mode_paiement === 'especes' && $commande->mouvement->montant_recu)
+    @if ($paiement->mode_paiement === 'especes' && $paiement->montant_recu)
     <div class="meta-row">
         <span class="label">Montant reçu</span>
-        <span>{{ number_format($commande->mouvement->montant_recu, 0, ',', ' ') }} FCFA</span>
+        <span>{{ number_format($paiement->montant_recu, 0, ',', ' ') }} FCFA</span>
     </div>
     <div class="meta-row">
         <span class="label">Monnaie rendue</span>
-        <span>{{ number_format($commande->mouvement->monnaie_rendue, 0, ',', ' ') }} FCFA</span>
+        <span>{{ number_format($paiement->monnaie_rendue, 0, ',', ' ') }} FCFA</span>
     </div>
     @endif
 
-    @if ($commande->mouvement->reference_mobile)
+    @if ($paiement->reference_mobile)
     <div class="meta-row">
         <span class="label">Réf. transaction</span>
-        <span>{{ $commande->mouvement->reference_mobile }}</span>
+        <span>{{ $paiement->reference_mobile }}</span>
     </div>
     @endif
+    @endforeach
 
     <div class="meta-row">
         <span class="label">Date paiement</span>
-        <span>{{ $commande->mouvement->created_at->format('d/m/Y H:i') }}</span>
+        <span>{{ $commande->mouvements->first()->created_at->format('d/m/Y H:i') }}</span>
     </div>
     @endif
 

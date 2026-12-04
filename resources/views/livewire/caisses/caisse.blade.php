@@ -253,7 +253,10 @@
                                                 <div class="d-flex justify-content-between align-items-baseline mt-2 font-w700">
                                                     <span>Total</span>
                                                     <span class="text-success font-size-lg text-nowrap">
-                                                        {{ number_format($commande->montant_total, 0, ',', ' ') }} FCFA
+                                                        @if ((float) $commande->remise_montant > 0)
+                                                            <del class="text-muted font-w400 font-size-sm mr-1">{{ number_format($commande->montant_total, 0, ',', ' ') }}</del>
+                                                        @endif
+                                                        {{ number_format($commande->montant_net, 0, ',', ' ') }} FCFA
                                                     </span>
                                                 </div>
                                             </div>

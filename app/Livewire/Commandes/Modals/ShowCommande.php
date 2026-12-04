@@ -13,7 +13,7 @@ class ShowCommande extends ModalComponent
     public function render()
     {
         Gate::authorize('Voir Détail Commande');
-        $this->commande->loadMissing(['items.produit', 'caisse', 'user', 'sessionCaisse', 'mouvement']);
+        $this->commande->loadMissing(['items.produit', 'caisse', 'user', 'sessionCaisse', 'mouvements', 'remisePar']);
         return view('livewire.commandes.modals.show-commande');
     }
 }

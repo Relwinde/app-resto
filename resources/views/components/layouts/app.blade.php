@@ -21,6 +21,28 @@
     <link rel="stylesheet" id="css-main" href="{{ asset('assets/css/oneui.min.css') }}">
     <!-- END Stylesheets -->
 
+    <style>
+        /* Footer fixe en bas de l'écran, aligné sur le header fixe (décalé de la largeur du menu latéral). */
+        #page-container #page-footer {
+            position: fixed;
+            right: 0;
+            bottom: 0;
+            left: 0;
+            z-index: 1030;
+            min-width: 320px;
+            box-shadow: 0 -.125rem .375rem rgba(0, 0, 0, .02);
+        }
+        /* Réserve la place du footer pour que la fin du contenu ne soit pas masquée. */
+        #page-container #main-container { padding-bottom: 7rem; }
+        @media (min-width: 576px) {
+            #page-container #main-container { padding-bottom: 4.5rem; }
+        }
+        @media (min-width: 992px) {
+            #page-container.sidebar-o #page-footer { padding-left: 240px; }
+            #page-container.sidebar-o.sidebar-mini #page-footer { padding-left: 60px; }
+        }
+    </style>
+
     @livewireStyles
     @stack('css')
 </head>

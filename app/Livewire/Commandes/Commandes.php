@@ -25,8 +25,6 @@ class Commandes extends Component
         'annulee'        => 'Annulée',
     ];
 
-    public const MODES = ['especes' => 'Espèces', 'mobile_money' => 'Mobile Money'];
-
     public string $search  = '';
     public string $statut  = '';
     public string $dateMin = '';
@@ -86,7 +84,7 @@ class Commandes extends Component
         Gate::authorize('Voir Commandes');
 
         $lignes = $this->requete()
-            ->with(['user:id,name', 'mouvement:id,commande_id,mode_paiement'])
+            ->with(['user:id,name', 'mouvements:id,commande_id,mode_paiement'])
             ->withSum('items as nb_articles', 'quantite')
             ->lazy(500)
             ->map(fn (Commande $c) => [
@@ -98,21 +96,25 @@ class Commandes extends Component
                 $c->user?->name,
                 (float) $c->nb_articles,
                 (float) $c->montant_total,
-                self::MODES[$c->mouvement?->mode_paiement] ?? null,
+                (float) $c->remise_montant,
+                $c->montant_net,
+                $c->modes_paiement,
             ]);
 
         return new Export('Commandes', [
             new Tableau([
-                'N°'       => 'texte',
-                'Date'     => 'dateheure',
-                'Statut'   => 'texte',
-                'Table'    => 'texte',
-                'Client'   => 'texte',
-                'Serveur'  => 'texte',
-                'Articles' => 'nombre',
-                'Montant'  => 'montant',
-                'Paiement' => 'texte',
-            ], $lignes, sommer: ['Montant']),
+                'N°'         => 'texte',
+                'Date'       => 'dateheure',
+                'Statut'     => 'texte',
+                'Table'      => 'texte',
+                'Client'     => 'texte',
+                'Serveur'    => 'texte',
+                'Articles'   => 'nombre',
+                'Sous-total' => 'montant',
+                'Remise'     => 'montant',
+                'Net'        => 'montant',
+                'Paiement'   => 'texte',
+            ], $lignes, sommer: ['Sous-total', 'Remise', 'Net']),
         ], Export::filtres([
             'Recherche' => $this->search,
             'Statut'    => self::STATUTS[$this->statut] ?? null,
