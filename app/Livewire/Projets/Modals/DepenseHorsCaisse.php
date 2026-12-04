@@ -33,7 +33,15 @@ class DepenseHorsCaisse extends ModalComponent
     public function mount(int $projetId): void
     {
         $this->autoriser();
-        $this->projetId = Projet::findOrFail($projetId)->id;
+        $projet = Projet::findOrFail($projetId);
+
+        if (! $projet->accepteDepenses()) {
+            $this->dispatch('notify', message: Projet::MESSAGE_DEPENSES_FERMEES, type: 'error');
+            $this->closeModal();
+            return;
+        }
+
+        $this->projetId = $projet->id;
         $this->paye_le  = today()->toDateString();
     }
 
@@ -41,9 +49,10 @@ class DepenseHorsCaisse extends ModalComponent
     {
         $this->autoriser();
 
+        // Le projet a pu être terminé pendant la saisie.
         $projet = Projet::findOrFail($this->projetId);
-        if ($projet->statut === 'annule') {
-            $this->dispatch('notify', message: 'Ce projet est annulé : aucune dépense ne peut y être ajoutée.', type: 'error');
+        if (! $projet->accepteDepenses()) {
+            $this->dispatch('notify', message: Projet::MESSAGE_DEPENSES_FERMEES, type: 'error');
             $this->closeModal();
             return;
         }

@@ -23,6 +23,8 @@ class Projet extends Model
         'annule'   => ['Annulé', 'danger'],
     ];
 
+    public const MESSAGE_DEPENSES_FERMEES = "Ce projet n'est plus en cours : aucune nouvelle dépense ne peut y être rattachée.";
+
     protected $fillable = [
         'numero', 'nom', 'partenaire_id', 'description', 'date_debut', 'date_fin', 'budget', 'statut', 'cree_par',
     ];
@@ -60,6 +62,12 @@ class Projet extends Model
     }
 
     public function estEnCours(): bool { return $this->statut === 'en_cours'; }
+
+    /**
+     * Seul un projet en cours reçoit de nouvelles dépenses (bon ou hors caisse).
+     * Les bons créés avant la fin du projet suivent leur circuit jusqu'au paiement.
+     */
+    public function accepteDepenses(): bool { return $this->estEnCours(); }
 
     /**
      * Indicateurs de rentabilité.

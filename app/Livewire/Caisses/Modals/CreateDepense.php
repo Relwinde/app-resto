@@ -28,7 +28,15 @@ class CreateDepense extends ModalComponent
     {
         if ($projetId) {
             Gate::authorize('Initier Projet');
-            $this->projet_id  = (string) Projet::where('statut', '!=', 'annule')->findOrFail($projetId)->id;
+            $projet = Projet::findOrFail($projetId);
+
+            if (! $projet->accepteDepenses()) {
+                $this->dispatch('notify', message: Projet::MESSAGE_DEPENSES_FERMEES, type: 'error');
+                $this->closeModal();
+                return;
+            }
+
+            $this->projet_id  = (string) $projet->id;
             $this->projetFixe = true;
         }
     }
@@ -51,15 +59,15 @@ class CreateDepense extends ModalComponent
             'beneficiaire' => ['nullable', 'string', 'max:255'],
             'note'         => ['nullable', 'string', 'max:1000'],
             'fichier'      => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
-            // Projet en cours ou terminé (des frais peuvent arriver après la fin), jamais annulé.
-            'projet_id'    => ['nullable', Rule::exists('projets', 'id')->whereNot('statut', 'annule')->whereNull('deleted_at')],
+            // Seul un projet en cours reçoit de nouvelles dépenses.
+            'projet_id'    => ['nullable', Rule::exists('projets', 'id')->where('statut', 'en_cours')->whereNull('deleted_at')],
         ], [
             'motif.required'   => 'Le motif est obligatoire.',
             'montant.required' => 'Le montant est obligatoire.',
             'montant.min'      => 'Le montant doit être supérieur à 0.',
             'fichier.mimes'    => 'Le fichier doit être un PDF ou une image (jpg, jpeg, png).',
             'fichier.max'      => 'Le fichier ne doit pas dépasser 10 Mo.',
-            'projet_id.exists' => 'Ce projet est annulé : on ne peut plus y rattacher de dépense.',
+            'projet_id.exists' => Projet::MESSAGE_DEPENSES_FERMEES,
         ]);
 
         $depense = Depense::create([

@@ -348,7 +348,7 @@
         <div class="block block-rounded">
             <div class="block-header block-header-default">
                 <h3 class="block-title">Dépenses du projet</h3>
-                @if ($actif && $peutGerer)
+                @if ($projet->accepteDepenses() && $peutGerer)
                     <div class="block-options">
                         @can('Créer Dépense')
                             <button type="button" class="btn btn-sm btn-alt-primary"
@@ -366,6 +366,13 @@
                 @endif
             </div>
             <div class="block-content">
+                @unless ($projet->accepteDepenses())
+                    <div class="alert alert-secondary font-size-sm">
+                        <i class="fa fa-lock mr-1"></i>
+                        Projet {{ mb_strtolower(\App\Models\Projet::STATUTS[$projet->statut][0]) }} : aucune nouvelle dépense ne peut y être rattachée.
+                        Les bons déjà créés peuvent toujours être soumis, validés et payés depuis l'écran Dépenses.
+                    </div>
+                @endunless
                 <p class="font-size-sm text-muted">
                     Un <strong>bon de dépense</strong> suit le circuit habituel (soumission, validation, paiement par une caisse) depuis l'écran Dépenses.
                     Une <strong>dépense hors caisse</strong> (virement, chèque, payée par un tiers) est enregistrée directement comme payée.
