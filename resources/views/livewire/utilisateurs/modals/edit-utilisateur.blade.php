@@ -36,9 +36,19 @@
                     <div class="row">
                         <div class="col-md-6">
                             <div class="form-group">
-                                <label for="password">Nouveau mot de passe <small class="text-muted">(laisser vide pour ne pas changer)</small></label>
-                                <input wire:model="password" type="password" class="form-control form-control-alt" id="password" placeholder="Minimum 8 caractères">
-                                @error('password') <div class="text-danger small">{{ $message }}</div> @enderror
+                                <label>Mot de passe</label>
+                                <div>
+                                    @can('Modifier Utilisateur')
+                                    <button type="button" wire:click="resetPassword"
+                                            wire:confirm="Réinitialiser le mot de passe de cet utilisateur à « password » ?"
+                                            class="btn btn-alt-warning">
+                                        <i class="fa fa-key mr-1"></i> Réinitialiser le mot de passe
+                                    </button>
+                                    @endcan
+                                    <div wire:loading wire:target="resetPassword" class="spinner-border spinner-border-sm text-warning" role="status">
+                                        <span class="sr-only">Loading...</span>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                         <div class="col-md-6">

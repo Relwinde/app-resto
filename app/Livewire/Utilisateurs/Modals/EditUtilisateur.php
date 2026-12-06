@@ -14,7 +14,6 @@ class EditUtilisateur extends ModalComponent
     public User   $utilisateur;
     public string $name     = '';
     public string $email    = '';
-    public string $password = '';
     public string $role     = '';
 
     public function mount(): void
@@ -41,27 +40,29 @@ class EditUtilisateur extends ModalComponent
             [
                 'name'     => ['required', 'string', 'max:255'],
                 'email'    => ['required', 'email', Rule::unique('users', 'email')->ignore($this->utilisateur->id)],
-                'password' => ['nullable', 'string', 'min:8'],
                 'role'     => ['required', 'exists:roles,name'],
             ],
             [
                 'name.required'  => 'Le nom est obligatoire.',
                 'email.required' => 'L\'email est obligatoire.',
                 'email.unique'   => 'Cet email est déjà utilisé.',
-                'password.min'   => 'Le mot de passe doit comporter au moins 8 caractères.',
                 'role.required'  => 'Le rôle est obligatoire.',
             ]
         );
 
-        $data = ['name' => $this->name, 'email' => $this->email];
-        if ($this->password) {
-            $data['password'] = Hash::make($this->password);
-        }
-
-        $this->utilisateur->update($data);
+        $this->utilisateur->update(['name' => $this->name, 'email' => $this->email]);
         $this->utilisateur->syncRoles([$this->role]);
 
         $this->dispatch('utilisateur-updated');
         $this->closeModal();
+    }
+
+    public function resetPassword(): void
+    {
+        Gate::authorize('Modifier Utilisateur');
+
+        $this->utilisateur->update(['password' => Hash::make('password')]);
+
+        $this->dispatch('notify', message: 'Mot de passe réinitialisé à « password ».', type: 'success');
     }
 }
