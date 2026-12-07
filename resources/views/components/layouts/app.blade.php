@@ -78,7 +78,7 @@
     <!-- END Page Container -->
 
     @include('partials.scripts')
-    <script src="{{ asset('assets/js/plugins/bootstrap-notify/bootstrap-notify.min.js') }}"></script>
+    <script src="{{ asset('assets/js/plugins/bootstrap-notify/bootstrap-notify.min.js') }}" data-navigate-once></script>
     <script src="{{ asset('assets/js/plugins/chart.js/Chart.min.js') }}" data-navigate-once></script>
     <script src="{{ asset('assets/js/plugins/sortablejs/Sortable.min.js') }}" data-navigate-once></script>
     @livewireScripts
