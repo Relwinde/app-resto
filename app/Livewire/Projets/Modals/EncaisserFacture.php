@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use LivewireUI\Modal\ModalComponent;
 use RuntimeException;
+use App\Services\Notifications\Alertes;
 
 /** Enregistre l'unique règlement d'une facture émise. */
 class EncaisserFacture extends ModalComponent
@@ -39,11 +40,13 @@ class EncaisserFacture extends ModalComponent
         ]);
 
         try {
-            $facturation->encaisser(Facture::findOrFail($this->factureId), $this->mode_paiement, trim($this->reference) ?: null, $this->paye_le);
+            $facturation->encaisser($facture = Facture::findOrFail($this->factureId), $this->mode_paiement, trim($this->reference) ?: null, $this->paye_le);
         } catch (RuntimeException $e) {
             $this->addError('mode_paiement', $e->getMessage());
             return;
         }
+
+        Alertes::factureReglee($facture->refresh());
 
         $this->dispatch('facture-reglee');
         $this->dispatch('notify', message: 'Règlement enregistré.', type: 'success');

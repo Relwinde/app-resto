@@ -5,6 +5,7 @@ namespace App\Livewire\Commandes\Modals;
 use App\Models\Commande;
 use Illuminate\Support\Facades\Gate;
 use LivewireUI\Modal\ModalComponent;
+use App\Services\Notifications\Alertes;
 
 class AnnulerCommande extends ModalComponent
 {
@@ -33,6 +34,8 @@ class AnnulerCommande extends ModalComponent
             'statut' => 'annulee',
             'note'   => $this->motif ?: $this->commande->note,
         ]);
+
+        Alertes::commandeAnnulee($this->commande);
 
         $this->dispatch('commande-annulee');
         $this->closeModal();

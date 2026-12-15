@@ -15,6 +15,7 @@ class CreateProduit extends ModalComponent
     public $prix_achat = '';
     public string $unite = '';
     public bool $is_suppliable = false;
+    public $seuil_alerte = '';
 
     public function render()
     {
@@ -35,6 +36,7 @@ class CreateProduit extends ModalComponent
                 'prix_achat'   => ['nullable', 'numeric', 'min:0'],
                 'unite'        => ['required', 'string', 'max:50'],
                 'is_suppliable' => ['boolean'],
+                'seuil_alerte'  => ['nullable', 'numeric', 'min:0', 'max:999999999'],
             ],
             [
                 'name.required'      => 'Le nom du produit est obligatoire.',
@@ -45,14 +47,20 @@ class CreateProduit extends ModalComponent
             ]
         );
 
-        Product::create([
+        $produit = Product::create([
             'name'          => $this->name,
             'category_id'   => $this->category_id ?: null,
             'prix_vente'    => $this->prix_vente,
             'prix_achat'    => $this->prix_achat ?: null,
             'unite'         => $this->unite,
             'is_suppliable' => $this->is_suppliable,
+            'seuil_alerte'  => $this->is_suppliable && $this->seuil_alerte !== '' && $this->seuil_alerte !== null ? $this->seuil_alerte : null,
         ]);
+
+        // Un produit suivi en stock part de zéro : pas d'alerte de rupture à chaque création, elle est armée au premier approvisionnement.
+        if ($produit->is_suppliable) {
+            Product::whereKey($produit->id)->update(['alerte_stock_envoyee' => true]);
+        }
 
         $this->dispatch('produit-created');
         $this->reset();

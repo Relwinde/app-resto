@@ -8,6 +8,7 @@ use App\Models\Commande;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use RuntimeException;
+use App\Services\Notifications\Alertes;
 
 /**
  * Encaissement d'une commande : remise éventuelle puis paiement, en un seul mode ou mixte.
@@ -85,6 +86,8 @@ class EncaissementCommande
 
             $commande->update(['statut' => 'payee']);
         });
+
+        Alertes::verifierStock($commande->items()->pluck('product_id'));
     }
 
     private function verifierRemise(float $brut, ?string $type, float $valeur, float $montant): void

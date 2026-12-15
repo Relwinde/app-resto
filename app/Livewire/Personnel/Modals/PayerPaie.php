@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use LivewireUI\Modal\ModalComponent;
 use RuntimeException;
+use App\Services\Notifications\Alertes;
 
 /** Enregistre le paiement d'une paie validée, hors caisse. */
 class PayerPaie extends ModalComponent
@@ -37,7 +38,7 @@ class PayerPaie extends ModalComponent
         ]);
 
         try {
-            $calcul->payer(Paie::findOrFail($this->paieId), [
+            $calcul->payer($paie = Paie::findOrFail($this->paieId), [
                 'mode_paiement' => $this->mode_paiement,
                 'reference'     => trim($this->reference) ?: null,
                 'paye_le'       => $this->paye_le,
@@ -47,6 +48,8 @@ class PayerPaie extends ModalComponent
             $this->closeModal();
             return;
         }
+
+        Alertes::paiePayee($paie);
 
         $this->dispatch('paie-modifiee');
         $this->dispatch('notify', message: 'Paiement enregistré.', type: 'success');

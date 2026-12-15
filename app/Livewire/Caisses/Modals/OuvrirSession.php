@@ -7,6 +7,7 @@ use App\Models\SessionCaisse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use LivewireUI\Modal\ModalComponent;
+use App\Services\Notifications\Alertes;
 
 class OuvrirSession extends ModalComponent
 {
@@ -68,6 +69,8 @@ class OuvrirSession extends ModalComponent
                 ]);
             }
         });
+
+        Alertes::sessionOuverte((float) $caisseEspeces->solde_actuel, (float) $caisseMobile->solde_actuel);
 
         $this->dispatch('session-ouverte');
         $this->closeModal();

@@ -8,6 +8,7 @@ use App\Models\Paie;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use LivewireUI\Modal\ModalComponent;
+use App\Services\Notifications\Alertes;
 
 /** Avance versée hors caisse : aucun mouvement de caisse n'est créé. */
 class CreateAvance extends ModalComponent
@@ -43,7 +44,7 @@ class CreateAvance extends ModalComponent
             'date.before_or_equal' => "La date ne peut pas être dans le futur.",
         ]);
 
-        Avance::create([
+        $avance = Avance::create([
             'employe_id'    => $this->employe_id,
             'montant'       => $this->montant,
             'date'          => $this->date,
@@ -53,6 +54,8 @@ class CreateAvance extends ModalComponent
             'statut'        => 'en_cours',
             'cree_par'      => auth()->id(),
         ]);
+
+        Alertes::avanceEnregistree($avance);
 
         $this->dispatch('avance-enregistree');
         $this->dispatch('notify', message: 'Avance enregistrée.', type: 'success');

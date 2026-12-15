@@ -258,23 +258,23 @@
         <span>{{ number_format($paiement->montant, 0, ',', ' ') }} FCFA</span>
     </div>
 
-    @if ($paiement->mode_paiement === 'especes' && $paiement->montant_recu)
-    <div class="meta-row">
-        <span class="label">Montant reçu</span>
-        <span>{{ number_format($paiement->montant_recu, 0, ',', ' ') }} FCFA</span>
-    </div>
-    <div class="meta-row">
-        <span class="label">Monnaie rendue</span>
-        <span>{{ number_format($paiement->monnaie_rendue, 0, ',', ' ') }} FCFA</span>
-    </div>
-    @endif
+        @if ($paiement->mode_paiement === 'especes' && $paiement->montant_recu)
+        <div class="meta-row">
+            <span class="label">Montant reçu</span>
+            <span>{{ number_format($paiement->montant_recu, 0, ',', ' ') }} FCFA</span>
+        </div>
+        <div class="meta-row">
+            <span class="label">Monnaie rendue</span>
+            <span>{{ number_format($paiement->monnaie_rendue, 0, ',', ' ') }} FCFA</span>
+        </div>
+        @endif
 
-    @if ($paiement->reference_mobile)
-    <div class="meta-row">
-        <span class="label">Réf. transaction</span>
-        <span>{{ $paiement->reference_mobile }}</span>
-    </div>
-    @endif
+        @if ($paiement->reference_mobile)
+        <div class="meta-row">
+            <span class="label">Réf. transaction</span>
+            <span>{{ $paiement->reference_mobile }}</span>
+        </div>
+        @endif
     @endforeach
 
     <div class="meta-row">

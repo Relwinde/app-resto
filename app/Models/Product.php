@@ -19,12 +19,15 @@ class Product extends Model
         'prix_achat',
         'unite',
         'is_suppliable',
+        'seuil_alerte',
     ];
 
     protected $casts = [
-        'is_suppliable' => 'boolean',
-        'prix_vente'    => 'decimal:2',
-        'prix_achat'    => 'decimal:2',
+        'is_suppliable'        => 'boolean',
+        'prix_vente'           => 'decimal:2',
+        'prix_achat'           => 'decimal:2',
+        'seuil_alerte'         => 'decimal:2',
+        'alerte_stock_envoyee' => 'boolean',
     ];
 
     public function category(): BelongsTo

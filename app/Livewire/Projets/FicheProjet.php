@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\On;
 use Livewire\Component;
 use RuntimeException;
+use App\Services\Notifications\Alertes;
 
 /**
  * Fiche d'un projet : bilan, dépenses rattachées et facture.
@@ -47,6 +48,7 @@ class FicheProjet extends Component
         $this->action(function () {
             $this->exigerStatut('en_cours', 'Seul un projet en cours peut être terminé.');
             $this->projet->update(['statut' => 'termine', 'date_fin' => $this->projet->date_fin ?? today()]);
+            Alertes::projetTermine($this->projet);
         }, 'Projet terminé.');
     }
 
@@ -76,6 +78,7 @@ class FicheProjet extends Component
             }
 
             $this->projet->update(['statut' => 'annule']);
+            Alertes::projetAnnule($this->projet);
         }, 'Projet annulé.');
     }
 
@@ -140,6 +143,7 @@ class FicheProjet extends Component
             $facture = $this->factureBrouillon();
             $facturation->modifierEntete($facture, $this->entete());
             $facturation->emettre($facture, $this->date_emission);
+            Alertes::factureEmise($facture->refresh());
         }, 'Facture émise.');
     }
 

@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\On;
 use Livewire\Component;
 use Livewire\WithPagination;
+use App\Services\Notifications\Alertes;
 
 class Conges extends Component
 {
@@ -38,6 +39,7 @@ class Conges extends Component
         }
 
         $conge->annuler();
+        Alertes::congeTraite($conge);
         $this->dispatch('notify', message: 'Demande annulée.', type: 'success');
     }
 

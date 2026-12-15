@@ -45,6 +45,7 @@ Route::get('/commandes/{commande}/recu', function (App\Models\Commande $commande
 Route::get('/utilisateurs', Utilisateurs::class)->name('utilisateurs')->middleware('auth');
 Route::get('/roles', Roles::class)->name('roles')->middleware('auth');
 Route::get('/parametres/boutique', ParametresBoutique::class)->name('parametres.boutique')->middleware('auth');
+Route::get('/notifications', App\Livewire\Notifications\Notifications::class)->name('notifications')->middleware('auth');
 
 // Personnel
 Route::middleware('auth')->prefix('personnel')->name('personnel.')->group(function () {

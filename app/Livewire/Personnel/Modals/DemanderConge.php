@@ -8,6 +8,7 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use LivewireUI\Modal\ModalComponent;
+use App\Services\Notifications\Alertes;
 
 class DemanderConge extends ModalComponent
 {
@@ -58,7 +59,7 @@ class DemanderConge extends ModalComponent
             return;
         }
 
-        Conge::create([
+        $conge = Conge::create([
             'employe_id'  => $this->employe_id,
             'type'        => $this->type,
             'date_debut'  => $debut->toDateString(),
@@ -68,6 +69,8 @@ class DemanderConge extends ModalComponent
             'statut'      => 'en_attente',
             'demande_par' => auth()->id(),
         ]);
+
+        Alertes::congeDemande($conge);
 
         $this->dispatch('conge-enregistre');
         $this->dispatch('notify', message: 'Demande enregistrée.', type: 'success');

@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Livewire\WithFileUploads;
 use LivewireUI\Modal\ModalComponent;
+use App\Services\Notifications\Alertes;
 
 class CreatePerte extends ModalComponent
 {
@@ -84,7 +85,7 @@ class CreatePerte extends ModalComponent
             ]
         );
 
-        DB::transaction(function () {
+        $perte = DB::transaction(function () {
             $perte = Perte::create([
                 'numero'  => Perte::genererNumero(),
                 'motif'   => $this->motif,
@@ -116,7 +117,12 @@ class CreatePerte extends ModalComponent
             }
 
             $perte->recalculerValeurEstimee();
+
+            return $perte;
         });
+
+        Alertes::perteDeclaree($perte, $this->motifs[$perte->motif] ?? $perte->motif);
+        Alertes::verifierStock(array_column($this->lignes, 'product_id'));
 
         $this->dispatch('perte-created');
         $this->reset();

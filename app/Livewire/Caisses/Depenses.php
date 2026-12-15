@@ -13,6 +13,7 @@ use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
+use App\Services\Notifications\Alertes;
 
 class Depenses extends Component
 {
@@ -49,6 +50,7 @@ class Depenses extends Component
         }
 
         $depense->update(['statut' => 'en_attente']);
+        Alertes::depenseSoumise($depense);
         $this->dispatch('depense-soumise');
         $this->dispatch('notify', message: 'Bon soumis pour validation.', type: 'success');
     }
@@ -69,6 +71,7 @@ class Depenses extends Component
             'valide_par' => auth()->id(),
             'valide_le'  => now(),
         ]);
+        Alertes::depenseValidee($depense);
 
         $this->dispatch('depense-validee');
         $this->dispatch('notify', message: 'Bon validé avec succès.', type: 'success');

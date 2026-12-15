@@ -13,7 +13,7 @@
             <!-- SÉPARATEUR -->
             <li class="nav-main-heading">Ventes</li>
 
-            @canany(['Voir Caisse', 'Voir Activité Caisse', 'Voir Sessions Caisse', 'Voir Journal Caisse'])
+            @canany(['Voir Caisse', 'Voir Activité Caisse', 'Voir Sessions Caisse', 'Voir Journal Caisse', 'Voir Dépenses', 'Voir Commandes'])
                 <!-- CAISSE -->
                 @can('Voir Caisse')
                 <li class="nav-main-item">
@@ -53,13 +53,13 @@
             <li class="nav-main-heading">Stock</li>
 
             @can('Voir Produits')
-            <!-- PRODUITS -->
-            <li class="nav-main-item">
-                <a class="nav-main-link {{ request()->routeIs('produits') ? 'active' : '' }}" href="{{ route('produits') }}" wire:navigate>
-                    <i class="nav-main-link-icon fa fa-box"></i>
-                    <span class="nav-main-link-name">Produits</span>
-                </a>
-            </li>
+                <!-- PRODUITS -->
+                <li class="nav-main-item">
+                    <a class="nav-main-link {{ request()->routeIs('produits') ? 'active' : '' }}" href="{{ route('produits') }}" wire:navigate>
+                        <i class="nav-main-link-icon fa fa-box"></i>
+                        <span class="nav-main-link-name">Produits</span>
+                    </a>
+                </li>
             @endcan
 
             @can('Voir Catégories')

@@ -36,6 +36,10 @@
 
     <!-- Right Section -->
     <div class="d-flex align-items-center">
+        <!-- Notifications -->
+        <livewire:notifications.cloche />
+        <!-- END Notifications -->
+
         <!-- User Dropdown -->
         <div class="dropdown d-inline-block ml-2">
             <button type="button" class="btn btn-sm btn-dual d-flex align-items-center" id="page-header-user-dropdown" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">

@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Livewire\WithFileUploads;
 use LivewireUI\Modal\ModalComponent;
+use App\Services\Notifications\Alertes;
 
 class CreateApprovisionnement extends ModalComponent
 {
@@ -125,7 +126,7 @@ class CreateApprovisionnement extends ModalComponent
             return;
         }
 
-        DB::transaction(function () use ($caisse, $montantTotal) {
+        $approvisionnement = DB::transaction(function () use ($caisse, $montantTotal) {
             $approvisionnement = Approvisionnement::create([
                 'numero'            => Approvisionnement::genererNumero(),
                 'fournisseur_id'    => $this->fournisseur_id ?: null,
@@ -167,7 +168,12 @@ class CreateApprovisionnement extends ModalComponent
             if ($montantTotal > 0) {
                 $caisse->retirer($montantTotal, $approvisionnement->note, null, null, 'approvisionnement', $approvisionnement->id);
             }
+
+            return $approvisionnement;
         });
+
+        Alertes::approvisionnementEnregistre($approvisionnement);
+        Alertes::verifierStock(array_column($this->lignes, 'product_id'));
 
         $this->dispatch('approvisionnement-created');
         $this->reset();

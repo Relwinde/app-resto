@@ -8,6 +8,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use LivewireUI\Modal\ModalComponent;
+use App\Services\Notifications\Alertes;
 
 /**
  * Crée en une fois les paies brouillons de tous les employés actifs d'un type de rémunération.
@@ -82,6 +83,8 @@ class PreparerPaie extends ModalComponent
             'aucun'   => $employes->isEmpty(),
             'periode' => $debut->format('d/m/Y').' → '.$fin->format('d/m/Y'),
         ];
+
+        Alertes::paiesPreparees($crees, $this->resultat['periode']);
 
         $this->dispatch('paies-preparees');
     }

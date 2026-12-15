@@ -7,6 +7,7 @@ use App\Models\Product;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use LivewireUI\Modal\ModalComponent;
+use App\Services\Notifications\Alertes;
 
 class EditProduit extends ModalComponent
 {
@@ -18,6 +19,7 @@ class EditProduit extends ModalComponent
     public $prix_achat = '';
     public string $unite = '';
     public bool $is_suppliable = false;
+    public $seuil_alerte = '';
 
     public function mount(): void
     {
@@ -28,6 +30,7 @@ class EditProduit extends ModalComponent
         $this->prix_achat    = $this->produit->prix_achat;
         $this->unite         = $this->produit->unite;
         $this->is_suppliable = $this->produit->is_suppliable;
+        $this->seuil_alerte  = $this->produit->seuil_alerte !== null ? (float) $this->produit->seuil_alerte : '';
     }
 
     public function render()
@@ -49,6 +52,7 @@ class EditProduit extends ModalComponent
                 'prix_achat'   => ['nullable', 'numeric', 'min:0'],
                 'unite'        => ['required', 'string', 'max:50'],
                 'is_suppliable' => ['boolean'],
+                'seuil_alerte'  => ['nullable', 'numeric', 'min:0', 'max:999999999'],
             ],
             [
                 'name.required'       => 'Le nom du produit est obligatoire.',
@@ -66,7 +70,11 @@ class EditProduit extends ModalComponent
             'prix_achat'    => $this->prix_achat ?: null,
             'unite'         => $this->unite,
             'is_suppliable' => $this->is_suppliable,
+            'seuil_alerte'  => $this->is_suppliable && $this->seuil_alerte !== '' && $this->seuil_alerte !== null ? $this->seuil_alerte : null,
         ]);
+
+        // Le seuil a pu changer : l'alerte part, ou se réarme, selon le nouveau seuil.
+        Alertes::verifierStock([$this->produit->id]);
 
         $this->dispatch('produit-updated');
         $this->closeModal();

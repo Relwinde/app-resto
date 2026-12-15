@@ -7,6 +7,7 @@ use App\Models\Commande;
 use App\Models\CommandeProduit;
 use Illuminate\Support\Facades\Gate;
 use LivewireUI\Modal\ModalComponent;
+use App\Services\Notifications\Alertes;
 
 class PayerCommande extends ModalComponent
 {
@@ -98,6 +99,7 @@ class PayerCommande extends ModalComponent
 
         $caisse->encaisser($commande, $paiement);
         $commande->update(['statut' => 'payee']);
+        Alertes::verifierStock(array_column($this->panier, 'product_id'));
 
         $this->dispatch('commande-payee');
         $this->closeModal();

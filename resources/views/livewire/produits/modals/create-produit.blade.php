@@ -97,6 +97,20 @@
                         </div>
                     </div>
 
+                    <div class="row" x-data x-show="$wire.is_suppliable">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="seuil_alerte">Seuil d'alerte de stock</label>
+                                <input wire:model="seuil_alerte" type="number" step="0.01" min="0"
+                                    class="form-control form-control-alt" id="seuil_alerte" placeholder="Vide : alerte à la rupture">
+                                <small class="form-text text-muted">Une notification est envoyée quand le stock descend à ce niveau.</small>
+                                @error('seuil_alerte')
+                                    <div class="text-danger small">{{ $message }}</div>
+                                @enderror
+                            </div>
+                        </div>
+                    </div>
+
                 </div>
             </div>
         </div>

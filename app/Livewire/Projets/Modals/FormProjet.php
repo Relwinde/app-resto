@@ -6,6 +6,7 @@ use App\Models\Partenaire;
 use App\Models\Projet;
 use Illuminate\Support\Facades\Gate;
 use LivewireUI\Modal\ModalComponent;
+use App\Services\Notifications\Alertes;
 
 /** Création (projetId = 0) ou modification d'un projet. */
 class FormProjet extends ModalComponent
@@ -80,6 +81,8 @@ class FormProjet extends ModalComponent
             'statut'   => 'en_cours',
             'cree_par' => auth()->id(),
         ]);
+
+        Alertes::projetCree($projet);
 
         $this->dispatch('notify', message: "Projet {$projet->numero} créé.", type: 'success');
         $this->closeModal();

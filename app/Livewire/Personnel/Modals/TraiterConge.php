@@ -5,6 +5,7 @@ namespace App\Livewire\Personnel\Modals;
 use App\Models\Conge;
 use Illuminate\Support\Facades\Gate;
 use LivewireUI\Modal\ModalComponent;
+use App\Services\Notifications\Alertes;
 
 class TraiterConge extends ModalComponent
 {
@@ -40,6 +41,7 @@ class TraiterConge extends ModalComponent
         }
 
         $conge->{$decision}(trim($this->note) ?: null);
+        Alertes::congeTraite($conge);
 
         $this->dispatch('conge-enregistre');
         $this->dispatch('notify', message: $decision === 'approuver' ? 'Congé approuvé.' : 'Demande refusée.', type: 'success');

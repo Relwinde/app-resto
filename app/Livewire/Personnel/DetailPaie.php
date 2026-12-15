@@ -10,6 +10,7 @@ use Illuminate\Validation\Rule;
 use Livewire\Attributes\On;
 use Livewire\Component;
 use RuntimeException;
+use App\Services\Notifications\Alertes;
 
 class DetailPaie extends Component
 {
@@ -97,7 +98,10 @@ class DetailPaie extends Component
     public function valider(CalculPaie $calcul): void
     {
         Gate::authorize('Valider Paie');
-        $this->action(fn () => $calcul->valider($this->paie), 'Paie validée.');
+        $this->action(function () use ($calcul) {
+            $calcul->valider($this->paie);
+            Alertes::paieValidee($this->paie);
+        }, 'Paie validée.');
     }
 
     public function annuler(CalculPaie $calcul): void

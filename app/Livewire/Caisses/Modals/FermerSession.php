@@ -6,6 +6,7 @@ use App\Models\Caisse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use LivewireUI\Modal\ModalComponent;
+use App\Services\Notifications\Alertes;
 
 class FermerSession extends ModalComponent
 {
@@ -71,6 +72,11 @@ class FermerSession extends ModalComponent
                 $sessionMobile->fermer((float) $caisseMobile->solde_actuel, $note);
             }
         });
+
+        Alertes::sessionFermee(
+            $sessionEspeces ? (float) $caisseEspeces->solde_actuel : null,
+            $sessionMobile ? (float) $caisseMobile->solde_actuel : null,
+        );
 
         $this->dispatch('session-fermee');
         $this->closeModal();

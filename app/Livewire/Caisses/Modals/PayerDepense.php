@@ -6,6 +6,7 @@ use App\Models\Caisse;
 use App\Models\Depense;
 use Illuminate\Support\Facades\Gate;
 use LivewireUI\Modal\ModalComponent;
+use App\Services\Notifications\Alertes;
 
 class PayerDepense extends ModalComponent
 {
@@ -75,6 +76,7 @@ class PayerDepense extends ModalComponent
             'paye_par'         => auth()->id(),
             'paye_le'          => now(),
         ]);
+        Alertes::depensePayee($depense);
 
         $this->dispatch('depense-payee');
         $this->closeModal();

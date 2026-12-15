@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Livewire\WithFileUploads;
 use LivewireUI\Modal\ModalComponent;
+use App\Services\Notifications\Alertes;
 
 /**
  * Dépense de projet réglée hors caisse (virement, chèque, payée par un tiers…) :
@@ -75,7 +76,7 @@ class DepenseHorsCaisse extends ModalComponent
             'fichier.max'             => 'Le fichier ne doit pas dépasser 10 Mo.',
         ]);
 
-        DB::transaction(function () use ($projet) {
+        $depense = DB::transaction(function () use ($projet) {
             $depense = Depense::create([
                 'projet_id'     => $projet->id,
                 'user_id'       => auth()->id(),
@@ -104,7 +105,11 @@ class DepenseHorsCaisse extends ModalComponent
                     'size'          => $this->fichier->getSize(),
                 ]);
             }
+
+            return $depense;
         });
+
+        Alertes::depenseHorsCaisse($depense, $projet);
 
         $this->dispatch('depense-hors-caisse');
         $this->dispatch('notify', message: 'Dépense enregistrée.', type: 'success');

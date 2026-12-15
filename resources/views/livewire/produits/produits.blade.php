@@ -51,8 +51,10 @@
                                 <td>{{ $produit->category?->name ?? '-' }}</td>
                                 <td>{{ number_format($produit->prix_vente, 0, ',', ' ') }}</td>
                                 <td>{{ $produit->prix_achat ? number_format($produit->prix_achat, 0, ',', ' ') : '-' }}</td>
-                                <td class="{{ $produit->stock_actuel <= 0 ? 'text-danger font-w600' : '' }}">
-                                    {{ number_format($produit->stock_actuel, 2, ',', ' ') }}
+                                @php($stock = $produit->stock_actuel)
+                                <td class="{{ $stock <= 0 ? 'text-danger font-w600' : ($produit->is_suppliable && $produit->seuil_alerte !== null && $stock <= (float) $produit->seuil_alerte ? 'text-warning font-w600' : '') }}"
+                                    @if ($produit->is_suppliable && $produit->seuil_alerte !== null) title="Seuil d'alerte : {{ (float) $produit->seuil_alerte }}" @endif>
+                                    {{ number_format($stock, 2, ',', ' ') }}
                                 </td>
                                 <td>{{ $produit->unite }}</td>
                                 <td class="text-center">
