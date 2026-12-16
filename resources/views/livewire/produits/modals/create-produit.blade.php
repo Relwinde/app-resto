@@ -21,6 +21,10 @@
             <div class="block-content">
                 <div class="py-sm-3 py-md-5">
 
+                    <p class="text-muted font-size-sm mb-3">
+                        <i class="fa fa-barcode mr-1"></i> Le code-barres du produit est généré à l'enregistrement.
+                    </p>
+
                     <div class="row">
                         <div class="col-md-8">
                             <div class="form-group">

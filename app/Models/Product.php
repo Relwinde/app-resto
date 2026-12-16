@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\CodeBarre;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -29,6 +30,16 @@ class Product extends Model
         'seuil_alerte'         => 'decimal:2',
         'alerte_stock_envoyee' => 'boolean',
     ];
+
+    /** Code-barres généré dès la création (formulaire, import…) ; il dépend de l'id, donc après l'insertion. */
+    protected static function booted(): void
+    {
+        static::created(function (Product $produit) {
+            if (! $produit->code) {
+                $produit->forceFill(['code' => CodeBarre::pourProduit($produit->id)])->saveQuietly();
+            }
+        });
+    }
 
     public function category(): BelongsTo
     {

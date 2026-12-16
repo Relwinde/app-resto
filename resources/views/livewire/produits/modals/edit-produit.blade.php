@@ -21,6 +21,20 @@
             <div class="block-content">
                 <div class="py-sm-3 py-md-5">
 
+                    {{-- Code-barres généré à la création : non modifiable. --}}
+                    @if ($produit->code)
+                        <div class="d-flex align-items-center justify-content-between bg-body-light rounded p-2 mb-3">
+                            <div>
+                                <div class="text-muted font-size-sm">Code-barres</div>
+                                <div class="font-w600" style="font-family: monospace;">{{ $produit->code }}</div>
+                            </div>
+                            <div style="width: 150px;">{!! \App\Support\CodeBarre::svg($produit->code, 30) !!}</div>
+                            <a href="{{ route('produits.etiquettes', ['produit' => $produit->id]) }}" target="_blank" class="btn btn-sm btn-alt-secondary">
+                                <i class="fa fa-barcode mr-1"></i> Étiquette
+                            </a>
+                        </div>
+                    @endif
+
                     <div class="row">
                         <div class="col-md-8">
                             <div class="form-group">

@@ -28,6 +28,16 @@ use App\Support\Export\Impression as ImpressionExport;
 Route::get('/', fn() => redirect()->route('dashboard'));
 Route::get('/dashboard', Dashboard::class)->name('dashboard')->middleware('auth');
 Route::get('/produits', Produits::class)->name('produits')->middleware('auth');
+// Étiquettes à code-barres : un produit (?produit=) ou ceux de la recherche (?recherche=), ?exemplaires= par produit.
+Route::get('/produits/etiquettes', function (Illuminate\Http\Request $request) {
+    Gate::authorize('Voir Produits');
+    $exemplaires = max(1, min(50, (int) $request->query('exemplaires', 1)));
+    $produits = $request->filled('produit')
+        ? App\Models\Product::whereKey((int) $request->query('produit'))->get()
+        : Produits::recherche((string) $request->query('recherche', ''))->get();
+    $produits = $produits->filter(fn ($p) => $p->code);
+    return view('produits.etiquettes', compact('produits', 'exemplaires'));
+})->name('produits.etiquettes')->middleware('auth');
 Route::get('/categories', Categories::class)->name('categories')->middleware('auth');
 Route::get('/approvisionnements', Approvisionnements::class)->name('approvisionnements')->middleware('auth');
 Route::get('/pertes', Pertes::class)->name('pertes')->middleware('auth');

@@ -70,7 +70,7 @@ class Caisses extends Component
         // Stock en une requête (même règle que Product::stock_actuel) au lieu de deux requêtes par produit.
         $produits = Product::with('category:id,name')
             ->when($this->categorieId, fn ($q) => $q->where('category_id', $this->categorieId))
-            ->when($this->search, fn ($q) => $q->where('name', 'like', "%{$this->search}%"))
+            ->when($this->search, fn ($q) => $this->filtrerRecherche($q, $this->search))
             ->whereNotNull('prix_vente')
             ->withSum('stockMovements as entrees', 'quantite')
             ->withSum(['commandeItems as vendus' => fn ($q) => $q->whereHas('commande', fn ($c) => $c->where('statut', 'payee'))], 'quantite')
@@ -110,9 +110,18 @@ class Caisses extends Component
             return;
         }
 
-        $candidats = Product::whereNotNull('prix_vente')
+        // Code-barres tapé ou scanné dans la recherche : le produit est ajouté directement.
+        // Un lecteur réglé en QWERTY sur un PC en AZERTY écrit « &é"'(-è_çà » à la place des chiffres.
+        $code = strtr($terme, ['&' => '1', 'é' => '2', '"' => '3', "'" => '4', '(' => '5', '-' => '6', 'è' => '7', '_' => '8', 'ç' => '9', 'à' => '0']);
+        if (ctype_digit($code) && ($parCode = $this->produitParCode($code))) {
+            if ($this->ajouter($parCode->id)) {
+                $this->search = '';
+            }
+            return;
+        }
+
+        $candidats = $this->filtrerRecherche(Product::whereNotNull('prix_vente'), $terme)
             ->when($this->categorieId, fn ($q) => $q->where('category_id', $this->categorieId))
-            ->where('name', 'like', "%{$terme}%")
             ->get(['id', 'name']);
 
         $produit = $candidats->first(fn (Product $p) => mb_strtolower($p->name) === mb_strtolower($terme))
@@ -128,6 +137,39 @@ class Caisses extends Component
         if ($this->ajouter($produit->id)) {
             $this->search = '';
         }
+    }
+
+    /**
+     * Scan d'un code-barres (lecteur USB, n'importe où sur la page) : le produit s'ajoute au panier,
+     * qui démarre s'il est vide ; un produit déjà présent passe à la quantité suivante.
+     */
+    public function scanner(string $code): void
+    {
+        Gate::authorize('Enregistrer Commande');
+
+        $code    = trim($code);
+        $produit = $this->produitParCode($code);
+
+        if (! $produit) {
+            $this->dispatch('notify', message: "Code-barres inconnu : {$code}.", type: 'error');
+            return;
+        }
+
+        $this->vue = 'produits';
+        $this->ajouter($produit->id);
+    }
+
+    /** Recherche de la caisse : par nom ou par code-barres (même partiel), comme sur la page Produits. */
+    private function filtrerRecherche($requete, string $terme)
+    {
+        $terme = trim($terme);
+
+        return $requete->where(fn ($q) => $q->where('name', 'like', "%{$terme}%")->orWhere('code', 'like', "%{$terme}%"));
+    }
+
+    private function produitParCode(string $code): ?Product
+    {
+        return $code === '' ? null : Product::whereNotNull('prix_vente')->where('code', $code)->first();
     }
 
     /** Ajoute une unité du produit au panier ; false si le stock ne le permet pas. */

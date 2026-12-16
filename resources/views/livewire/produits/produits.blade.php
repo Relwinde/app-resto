@@ -8,6 +8,11 @@
                 <h3 class="block-title">{{ $pageHeader['subtitle'] }}</h3>
                 <div class="block-options">
                     @include('partials.export')
+                    {{-- Étiquettes à code-barres des produits de la recherche en cours, dans un nouvel onglet. --}}
+                    <a href="{{ route('produits.etiquettes', array_filter(['recherche' => $search])) }}" target="_blank"
+                        class="btn btn-sm btn-alt-secondary">
+                        <i class="fa fa-barcode"></i> Étiquettes
+                    </a>
                     @can('Créer Produit')
                     <button wire:click="$dispatch('openModal', { component: 'produits.modals.import-produits' })"
                         class="btn btn-sm btn-alt-primary">
@@ -31,7 +36,7 @@
                         </div>
                     @endif
                     <input wire:model.live.debounce.500ms="search" type="text" class="form-control"
-                        placeholder="Recherche par nom..." id="search-input" name="search-input">
+                        placeholder="Recherche par nom ou code-barres..." id="search-input" name="search-input">
                 </div>
 
                 <table class="table table-bordered table-striped table-vcenter table-responsive-md">
@@ -69,8 +74,13 @@
                                     @endif
                                 </td>
                                 <td class="text-center">
-                                    @canany(['Modifier Produit', 'Supprimer Produit'])
                                     <div class="btn-group">
+                                        @if ($produit->code)
+                                        <a href="{{ route('produits.etiquettes', ['produit' => $produit->id]) }}" target="_blank"
+                                            class="btn btn-sm btn-light" title="Étiquette code-barres">
+                                            <i class="fa fa-fw fa-barcode"></i>
+                                        </a>
+                                        @endif
                                         @can('Modifier Produit')
                                         <button
                                             wire:click="$dispatch('openModal', { component: 'produits.modals.edit-produit', arguments: { produit: {{ $produit }} } })"
@@ -86,12 +96,11 @@
                                         </a>
                                         @endcan
                                     </div>
-                                    @endcanany
                                 </td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="8" class="text-center text-muted">
+                                <td colspan="9" class="text-center text-muted">
                                     Aucun produit enregistré
                                 </td>
                             </tr>

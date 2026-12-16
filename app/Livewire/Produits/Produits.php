@@ -63,11 +63,16 @@ class Produits extends Component
         ])->layout('components.layouts.app', ['title' => 'Produits']);
     }
 
-    /** Produits selon la recherche (liste et export). */
+    /** Produits selon la recherche (liste, export et étiquettes) : par nom ou par code-barres. */
     private function requete(): Builder
     {
+        return self::recherche($this->search);
+    }
+
+    public static function recherche(string $terme): Builder
+    {
         return Product::query()
-            ->where('name', 'like', "%{$this->search}%")
+            ->where(fn (Builder $q) => $q->where('name', 'like', "%{$terme}%")->orWhere('code', 'like', "%{$terme}%"))
             ->orderBy('name')
             ->orderBy('id');
     }
@@ -87,6 +92,7 @@ class Produits extends Component
                 $valeur = $stock !== null && $p->prix_achat !== null ? max($stock, 0) * (float) $p->prix_achat : null;
 
                 return [
+                    $p->code,
                     $p->name,
                     $p->category?->name,
                     $p->unite,
@@ -100,6 +106,7 @@ class Produits extends Component
 
         return new Export('Produits', [
             new Tableau([
+                'Code'              => 'texte',
                 'Produit'           => 'texte',
                 'Catégorie'         => 'texte',
                 'Unité'             => 'texte',

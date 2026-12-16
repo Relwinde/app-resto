@@ -1,5 +1,44 @@
-{{-- pave / saisie : état du pavé numérique de quantité (ouvert depuis le panier, affiché à la fin de la vue). --}}
-<div class="caisse-tactile" x-data="{ pave: null, saisie: '' }">
+{{--
+    pave / saisie : état du pavé numérique de quantité (ouvert depuis le panier, affiché à la fin de la vue).
+    Lecteur de code-barres : il « tape » le code très vite puis Entrée, n'importe où sur la page (écran tactile :
+    aucun champ n'a le focus). Des chiffres à moins de 50 ms d'écart suivis d'Entrée = un scan ; une saisie humaine,
+    plus lente, est ignorée. Dans un champ de saisie on laisse faire (la recherche reconnaît elle-même un code exact).
+    On lit la position physique de la touche (e.code : Digit0-9 / Numpad0-9) et non le caractère : un lecteur réglé
+    en QWERTY sur un PC en AZERTY envoie les symboles de la rangée du haut au lieu des chiffres.
+    Attention : le code de x-data est dans un attribut HTML entre guillemets doubles, il ne doit contenir aucun guillemet double.
+--}}
+<div class="caisse-tactile"
+    x-data="{
+        pave: null, saisie: '',
+        peutScanner: @js(auth()->user()->can('Enregistrer Commande')),
+        scan: '', dernierAppui: 0,
+        fenetreOuverte() {
+            const fenetre = document.getElementById('modal-container');
+            return this.pave !== null || (fenetre !== null && fenetre.getClientRects().length > 0);
+        },
+        ecouterScanner(e) {
+            if (! this.peutScanner || e.ctrlKey || e.altKey || e.metaKey) return;
+            if (e.target.closest && e.target.closest('input, textarea, select, [contenteditable]')) { this.scan = ''; return; }
+            const maintenant = performance.now();
+            const rapide = maintenant - this.dernierAppui < 50;
+            const chiffre = (e.code || '').match(/^(?:Digit|Numpad)([0-9])$/);
+            if (e.key === 'Enter') {
+                if (this.scan.length >= 8 && maintenant - this.dernierAppui < 100 && ! this.fenetreOuverte()) {
+                    e.preventDefault();
+                    this.$wire.scanner(this.scan);
+                }
+                this.scan = '';
+                return;
+            }
+            if (chiffre) {
+                this.scan = (rapide ? this.scan : '') + chiffre[1];
+                this.dernierAppui = maintenant;
+            } else if (e.key.length === 1) {
+                this.scan = '';
+            }
+        },
+    }"
+    @keydown.window="ecouterScanner($event)">
     <style>
         /* Écran tactile : pas de zoom au double appui ni de sélection de texte, retour visuel à l'appui (pas de survol au doigt). */
         .caisse-tactile .btn, .caisse-tactile .nav-link {
