@@ -15,6 +15,21 @@ class Boutique extends Model
         'remise_max_pourcentage' => 100,
         'taux_tva'     => 18,
         'format_recu'  => '80mm',
+        'indicatif_telephone' => '226',
+    ];
+
+    /** Message WhatsApp de réapprovisionnement utilisé tant qu'aucun n'est saisi dans les Paramètres. */
+    public const MESSAGE_WHATSAPP_DEFAUT = "Bonjour {fournisseur},\n\nNous souhaitons nous réapprovisionner.\n\n{produits}\n\nMerci de nous indiquer vos disponibilités et vos prix.\n{boutique} — {telephone}";
+
+    /** Variables du message WhatsApp : variable => description (affichée dans les Paramètres). */
+    public const VARIABLES_WHATSAPP = [
+        '{fournisseur}' => 'nom du fournisseur choisi',
+        '{produits}'    => 'produits en rupture puis en stock bas, avec leurs titres',
+        '{ruptures}'    => 'liste des produits en rupture (sans titre)',
+        '{stock_bas}'   => 'liste des produits en stock bas (sans titre)',
+        '{boutique}'    => 'nom de la boutique',
+        '{telephone}'   => 'téléphone de la boutique',
+        '{date}'        => 'date du jour',
     ];
 
     /** Formats de papier du reçu de caisse : valeur => libellé. */
@@ -32,12 +47,14 @@ class Boutique extends Model
         'ville',
         'telephone',
         'telephone_2',
+        'indicatif_telephone',
         'email',
         'ifu',
         'rccm',
         'regime_imposition',
         'message_recu',
         'format_recu',
+        'message_whatsapp',
         'remise_max_pourcentage',
         'taux_tva',
     ];
@@ -65,6 +82,18 @@ class Boutique extends Model
     public function recuEstTicket(): bool
     {
         return in_array($this->formatRecu(), ['58mm', '80mm'], true);
+    }
+
+    /** Modèle du message WhatsApp : celui des Paramètres, ou le message par défaut. */
+    public function modeleWhatsapp(): string
+    {
+        return trim((string) $this->message_whatsapp) !== '' ? $this->message_whatsapp : self::MESSAGE_WHATSAPP_DEFAUT;
+    }
+
+    /** Indicatif pays ajouté devant les numéros locaux (226 si non réglé). */
+    public function indicatif(): string
+    {
+        return preg_replace('/\D/', '', (string) $this->indicatif_telephone) ?: '226';
     }
 
     /** Taille de la fenêtre qui ouvre le reçu (window.open) : étroite pour un ticket, large pour A5 / A4. */

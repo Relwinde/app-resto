@@ -25,6 +25,8 @@ class Boutique extends Component
     public string $regime_imposition = '';
     public string $message_recu = '';
     public string $format_recu  = '80mm';
+    public string $indicatif_telephone = '226';
+    public string $message_whatsapp    = '';
     public string $remise_max_pourcentage = '100';
     public string $taux_tva = '18';
 
@@ -42,6 +44,14 @@ class Boutique extends Component
         $this->remise_max_pourcentage = (string) (float) ($boutique->remise_max_pourcentage ?? 100);
         $this->taux_tva               = (string) (float) ($boutique->taux_tva ?? 18);
         $this->format_recu            = $boutique->formatRecu();
+        $this->indicatif_telephone    = $boutique->indicatif();
+        // Message vide en base = modèle par défaut, affiché pour pouvoir le modifier.
+        $this->message_whatsapp       = $boutique->modeleWhatsapp();
+    }
+
+    public function retablirMessageWhatsapp(): void
+    {
+        $this->message_whatsapp = BoutiqueModel::MESSAGE_WHATSAPP_DEFAUT;
     }
 
     public function save(): void
@@ -62,6 +72,8 @@ class Boutique extends Component
                 'regime_imposition' => ['nullable', 'string', 'max:1000'],
                 'message_recu' => ['nullable', 'string', 'max:255'],
                 'format_recu'  => ['required', Rule::in(array_keys(BoutiqueModel::FORMATS_RECU))],
+                'indicatif_telephone' => ['required', 'digits_between:1,4'],
+                'message_whatsapp'    => ['nullable', 'string', 'max:2000'],
                 'remise_max_pourcentage' => ['required', 'numeric', 'min:0', 'max:100'],
                 'taux_tva'     => ['required', 'numeric', 'min:0', 'max:100'],
                 'logo'     => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:1024'],
@@ -75,6 +87,9 @@ class Boutique extends Component
                 'logo.max'     => 'Le logo ne doit pas dépasser 1 Mo.',
                 'format_recu.required' => 'Choisissez un format de papier.',
                 'format_recu.in'       => 'Format de papier invalide.',
+                'indicatif_telephone.required'       => "L'indicatif pays est obligatoire (ex. 226).",
+                'indicatif_telephone.digits_between' => "L'indicatif pays ne contient que des chiffres (ex. 226), sans + ni 00.",
+                'message_whatsapp.max'               => 'Le message WhatsApp ne doit pas dépasser 2 000 caractères.',
                 'remise_max_pourcentage.required' => 'La remise maximale est obligatoire (100 pour ne pas limiter).',
                 'remise_max_pourcentage.numeric'  => 'La remise maximale doit être un nombre.',
                 'remise_max_pourcentage.min'      => 'La remise maximale ne peut pas être négative.',
@@ -93,6 +108,10 @@ class Boutique extends Component
         foreach ($boutique->getFillable() as $champ) {
             $valeur = trim($this->{$champ});
             $data[$champ] = $valeur === '' ? null : $valeur;
+        }
+        // Message identique au modèle par défaut : rien d'enregistré, il suivra les évolutions du défaut.
+        if (str_replace("\r\n", "\n", (string) $data['message_whatsapp']) === BoutiqueModel::MESSAGE_WHATSAPP_DEFAUT) {
+            $data['message_whatsapp'] = null;
         }
         $boutique->fill($data);
 

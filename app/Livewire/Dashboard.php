@@ -15,6 +15,7 @@ use App\Models\Paie;
 use App\Models\Perte;
 use App\Models\Presence;
 use App\Models\Product;
+use App\Support\Reapprovisionnement;
 use App\Support\Export\Export;
 use App\Support\Export\Tableau;
 use Carbon\CarbonImmutable;
@@ -89,6 +90,9 @@ class Dashboard extends Component
         // On ne calcule un bloc que si une de ses cartes est affichée.
         $affichee = fn (string ...$ids) => $cartes->contains(fn (array $carte) => in_array($carte['id'], $ids, true));
 
+        // Épuisés et stock bas en une seule requête (carte « Produits épuisés » + message WhatsApp).
+        $stock = $affichee('produits-epuises') ? Reapprovisionnement::produits() : null;
+
         $donnees = [
             'ventes'             => $affichee('ca', 'ventes', 'panier', 'en-cours') ? $this->ventes($debut, $fin, $precDebut, $precFin) : null,
             'graphiques'         => $affichee('graph-ca', 'paiements') ? $this->graphiques($debut, $fin) : null,
@@ -97,7 +101,8 @@ class Dashboard extends Component
             'caisses'            => $affichee('caisses') ? $this->caisses() : null,
             'depenses'           => $affichee('depenses') ? $this->depenses($debut, $fin) : null,
             'pertes'             => $affichee('pertes') ? $this->pertes($debut, $fin) : null,
-            'produitsEpuises'    => $affichee('produits-epuises') ? $this->produitsEpuises() : null,
+            'produitsEpuises'    => $stock['epuises'] ?? null,
+            'produitsStockBas'   => $stock['bas'] ?? null,
             'personnel'          => $affichee('personnel') ? $this->personnel() : null,
         ];
 
@@ -625,17 +630,6 @@ class Dashboard extends Component
     /** Produits suivis en stock dont le stock (même règle que Product::stock_actuel) est ≤ 0. */
     private function produitsEpuises(): Collection
     {
-        return Product::query()
-            ->where('is_suppliable', true)
-            ->withSum('stockMovements as entrees', 'quantite')
-            ->withSum(['commandeItems as vendus' => fn ($q) => $q->whereHas('commande', fn ($c) => $c->where('statut', 'payee'))], 'quantite')
-            ->orderBy('name')
-            ->get()
-            ->map(function (Product $produit) {
-                $produit->stock = (float) $produit->entrees - (float) $produit->vendus;
-                return $produit;
-            })
-            ->filter(fn (Product $produit) => $produit->stock <= 0)
-            ->values();
+        return Reapprovisionnement::produits()['epuises'];
     }
 }

@@ -157,6 +157,41 @@
                         </div>
                     </div>
 
+                    <!-- WHATSAPP -->
+                    <h2 class="content-heading">WhatsApp</h2>
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                <label for="indicatif_telephone">Indicatif pays</label>
+                                <div class="input-group">
+                                    <div class="input-group-prepend"><span class="input-group-text">+</span></div>
+                                    <input wire:model="indicatif_telephone" type="text" inputmode="numeric" maxlength="4"
+                                        class="form-control form-control-alt" id="indicatif_telephone">
+                                </div>
+                                <small class="form-text text-muted">Ajouté devant les numéros locaux des fournisseurs (226 = Burkina Faso).</small>
+                                @error('indicatif_telephone') <div class="text-danger small">{{ $message }}</div> @enderror
+                            </div>
+                        </div>
+                        <div class="col-12">
+                            <div class="form-group">
+                                <div class="d-flex justify-content-between align-items-end">
+                                    <label for="message_whatsapp">Message de réapprovisionnement</label>
+                                    <button type="button" wire:click="retablirMessageWhatsapp" class="btn btn-sm btn-link p-0 mb-2">
+                                        <i class="fa fa-undo mr-1"></i> Rétablir le message par défaut
+                                    </button>
+                                </div>
+                                <textarea wire:model="message_whatsapp" rows="8" class="form-control form-control-alt" id="message_whatsapp"></textarea>
+                                <small class="form-text text-muted">
+                                    Envoyé depuis la carte « Produits épuisés » du tableau de bord. Variables remplacées automatiquement :
+                                    @foreach (\App\Models\Boutique::VARIABLES_WHATSAPP as $variable => $description)
+                                        <code>{{ $variable }}</code> {{ $description }}{{ $loop->last ? '.' : ' ·' }}
+                                    @endforeach
+                                </small>
+                                @error('message_whatsapp') <div class="text-danger small">{{ $message }}</div> @enderror
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- ENCAISSEMENT -->
                     <h2 class="content-heading">Encaissement</h2>
                     <div class="row">
