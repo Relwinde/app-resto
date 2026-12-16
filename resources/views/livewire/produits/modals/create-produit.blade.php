@@ -71,12 +71,22 @@
                         <div class="col-md-8">
                             <div class="form-group">
                                 <label for="category_id">Catégorie</label>
-                                <select wire:model="category_id" class="form-control form-control-alt" id="category_id">
-                                    <option value="">-- Aucune catégorie --</option>
-                                    @foreach ($categories as $category)
-                                        <option value="{{ $category->id }}">{{ $category->name }}</option>
-                                    @endforeach
-                                </select>
+                                <div class="input-group">
+                                    <select wire:model="category_id" class="form-control form-control-alt" id="category_id">
+                                        <option value="">-- Aucune catégorie --</option>
+                                        @foreach ($categories as $category)
+                                            <option value="{{ $category->id }}">{{ $category->name }}</option>
+                                        @endforeach
+                                    </select>
+                                    @can('Créer Catégorie')
+                                    <div class="input-group-append">
+                                        <button type="button" class="btn btn-alt-primary" title="Nouvelle catégorie"
+                                            wire:click="$dispatch('openModal', { component: 'categories.modals.create-categorie' })">
+                                            <i class="fa fa-plus"></i>
+                                        </button>
+                                    </div>
+                                    @endcan
+                                </div>
                                 @error('category_id')
                                     <div class="text-danger small">{{ $message }}</div>
                                 @enderror

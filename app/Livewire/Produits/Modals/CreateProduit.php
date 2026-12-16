@@ -5,6 +5,7 @@ namespace App\Livewire\Produits\Modals;
 use App\Models\Category;
 use App\Models\Product;
 use Illuminate\Support\Facades\Gate;
+use Livewire\Attributes\On;
 use LivewireUI\Modal\ModalComponent;
 
 class CreateProduit extends ModalComponent
@@ -16,6 +17,18 @@ class CreateProduit extends ModalComponent
     public string $unite = '';
     public bool $is_suppliable = false;
     public $seuil_alerte = '';
+
+    public function mount(bool $suppliable = false): void
+    {
+        // Ouvert depuis un approvisionnement : le produit doit être approvisionnable pour apparaître dans la liste.
+        $this->is_suppliable = $suppliable;
+    }
+
+    #[On('categorie-created')]
+    public function categorieCreee(int $id): void
+    {
+        $this->category_id = $id;
+    }
 
     public function render()
     {
@@ -62,7 +75,7 @@ class CreateProduit extends ModalComponent
             Product::whereKey($produit->id)->update(['alerte_stock_envoyee' => true]);
         }
 
-        $this->dispatch('produit-created');
+        $this->dispatch('produit-created', id: $produit->id);
         $this->reset();
         $this->closeModal();
     }

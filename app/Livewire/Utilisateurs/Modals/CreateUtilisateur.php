@@ -5,6 +5,7 @@ namespace App\Livewire\Utilisateurs\Modals;
 use App\Models\User;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
+use Livewire\Attributes\On;
 use LivewireUI\Modal\ModalComponent;
 use Spatie\Permission\Models\Role;
 
@@ -14,6 +15,12 @@ class CreateUtilisateur extends ModalComponent
     public string $email    = '';
     public string $password = '';
     public string $role     = '';
+
+    #[On('role-created')]
+    public function roleCree(string $name): void
+    {
+        $this->role = $name;
+    }
 
     public function render()
     {

@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
+use Livewire\Attributes\On;
 use LivewireUI\Modal\ModalComponent;
 use Spatie\Permission\Models\Role;
 
@@ -23,6 +24,12 @@ class EditUtilisateur extends ModalComponent
         $this->name  = $this->utilisateur->name;
         $this->email = $this->utilisateur->email;
         $this->role  = $this->utilisateur->roles->first()?->name ?? '';
+    }
+
+    #[On('role-created')]
+    public function roleCree(string $name): void
+    {
+        $this->role = $name;
     }
 
     public function render()

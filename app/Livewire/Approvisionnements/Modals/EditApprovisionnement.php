@@ -6,6 +6,7 @@ use App\Models\Approvisionnement;
 use App\Models\Fournisseur;
 use App\Models\StockMovement;
 use Illuminate\Support\Facades\Gate;
+use Livewire\Attributes\On;
 use LivewireUI\Modal\ModalComponent;
 
 class EditApprovisionnement extends ModalComponent
@@ -35,6 +36,12 @@ class EditApprovisionnement extends ModalComponent
             'date_peremption' => $ligne->date_peremption?->format('Y-m-d'),
             'numero_lot'      => $ligne->numero_lot,
         ])->all();
+    }
+
+    #[On('fournisseur-created')]
+    public function fournisseurCree(int $id): void
+    {
+        $this->fournisseur_id = $id;
     }
 
     public function render()

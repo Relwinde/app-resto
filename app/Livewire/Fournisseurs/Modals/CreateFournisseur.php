@@ -31,12 +31,12 @@ class CreateFournisseur extends ModalComponent
             ]
         );
 
-        Fournisseur::create([
+        $fournisseur = Fournisseur::create([
             'name'  => $this->name,
             'phone' => $this->phone ?: null,
         ]);
 
-        $this->dispatch('fournisseur-created');
+        $this->dispatch('fournisseur-created', id: $fournisseur->id);
         $this->reset();
         $this->closeModal();
     }

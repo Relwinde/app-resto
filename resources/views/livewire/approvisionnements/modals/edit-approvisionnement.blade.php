@@ -25,12 +25,22 @@
                         <div class="col-md-6">
                             <div class="form-group">
                                 <label for="fournisseur_id">Fournisseur</label>
-                                <select wire:model="fournisseur_id" class="form-control form-control-alt" id="fournisseur_id">
-                                    <option value="">-- Aucun fournisseur --</option>
-                                    @foreach ($fournisseurs as $fournisseur)
-                                        <option value="{{ $fournisseur->id }}">{{ $fournisseur->name }}</option>
-                                    @endforeach
-                                </select>
+                                <div class="input-group">
+                                    <select wire:model="fournisseur_id" class="form-control form-control-alt" id="fournisseur_id">
+                                        <option value="">-- Aucun fournisseur --</option>
+                                        @foreach ($fournisseurs as $fournisseur)
+                                            <option value="{{ $fournisseur->id }}">{{ $fournisseur->name }}</option>
+                                        @endforeach
+                                    </select>
+                                    @can('Créer Fournisseur')
+                                    <div class="input-group-append">
+                                        <button type="button" class="btn btn-alt-primary" title="Nouveau fournisseur"
+                                            wire:click="$dispatch('openModal', { component: 'fournisseurs.modals.create-fournisseur' })">
+                                            <i class="fa fa-plus"></i>
+                                        </button>
+                                    </div>
+                                    @endcan
+                                </div>
                                 @error('fournisseur_id')
                                     <div class="text-danger small">{{ $message }}</div>
                                 @enderror

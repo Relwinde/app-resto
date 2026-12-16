@@ -9,6 +9,7 @@ use App\Models\Product;
 use App\Models\StockMovement;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Livewire\Attributes\On;
 use Livewire\WithFileUploads;
 use LivewireUI\Modal\ModalComponent;
 use App\Services\Notifications\Alertes;
@@ -42,6 +43,38 @@ class CreateApprovisionnement extends ModalComponent
             'fournisseurs' => Fournisseur::orderBy('name')->get(),
             'caisses'      => Caisse::where('statut', 'active')->orderBy('nom')->get(),
         ]);
+    }
+
+    #[On('fournisseur-created')]
+    public function fournisseurCree(int $id): void
+    {
+        $this->fournisseur_id = $id;
+    }
+
+    #[On('produit-created')]
+    public function produitCree(int $id): void
+    {
+        $produit = Product::find($id);
+
+        if (! $produit) {
+            return;
+        }
+
+        if (! $produit->is_suppliable) {
+            $this->dispatch('notify', message: "Le produit « {$produit->name} » a été créé mais n'est pas approvisionnable.", type: 'warning');
+            return;
+        }
+
+        // Remplit la première ligne vide, sinon ajoute une ligne
+        foreach ($this->lignes as $index => $ligne) {
+            if (($ligne['product_id'] ?? '') === '') {
+                $this->lignes[$index]['product_id'] = $produit->id;
+                return;
+            }
+        }
+
+        $this->ajouterLigne();
+        $this->lignes[array_key_last($this->lignes)]['product_id'] = $produit->id;
     }
 
     public function removeFile(): void

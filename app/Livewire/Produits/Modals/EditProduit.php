@@ -6,6 +6,7 @@ use App\Models\Category;
 use App\Models\Product;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
+use Livewire\Attributes\On;
 use LivewireUI\Modal\ModalComponent;
 use App\Services\Notifications\Alertes;
 
@@ -31,6 +32,12 @@ class EditProduit extends ModalComponent
         $this->unite         = $this->produit->unite;
         $this->is_suppliable = $this->produit->is_suppliable;
         $this->seuil_alerte  = $this->produit->seuil_alerte !== null ? (float) $this->produit->seuil_alerte : '';
+    }
+
+    #[On('categorie-created')]
+    public function categorieCreee(int $id): void
+    {
+        $this->category_id = $id;
     }
 
     public function render()

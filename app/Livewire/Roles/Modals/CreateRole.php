@@ -27,9 +27,9 @@ class CreateRole extends ModalComponent
             ]
         );
 
-        Role::create(['name' => $this->name, 'guard_name' => 'web']);
+        $role = Role::create(['name' => $this->name, 'guard_name' => 'web']);
 
-        $this->dispatch('role-created');
+        $this->dispatch('role-created', name: $role->name);
         $this->reset();
         $this->closeModal();
     }

@@ -44,12 +44,25 @@
                         <div class="col-md-6">
                             <div class="form-group">
                                 <label for="role">Rôle <span class="text-danger">*</span></label>
-                                <select wire:model="role" class="form-control form-control-alt" id="role">
-                                    <option value="">-- Sélectionner un rôle --</option>
-                                    @foreach ($roles as $r)
-                                        <option value="{{ $r->name }}">{{ $r->name }}</option>
-                                    @endforeach
-                                </select>
+                                <div class="input-group">
+                                    <select wire:model="role" class="form-control form-control-alt" id="role">
+                                        <option value="">-- Sélectionner un rôle --</option>
+                                        @foreach ($roles as $r)
+                                            <option value="{{ $r->name }}">{{ $r->name }}</option>
+                                        @endforeach
+                                    </select>
+                                    @can('Créer Rôle')
+                                    <div class="input-group-append">
+                                        <button type="button" class="btn btn-alt-primary" title="Nouveau rôle"
+                                            wire:click="$dispatch('openModal', { component: 'roles.modals.create-role' })">
+                                            <i class="fa fa-plus"></i>
+                                        </button>
+                                    </div>
+                                    @endcan
+                                </div>
+                                @can('Créer Rôle')
+                                <small class="form-text text-muted">Un nouveau rôle n'a aucune permission : définissez-les ensuite dans la page Rôles.</small>
+                                @endcan
                                 @error('role') <div class="text-danger small">{{ $message }}</div> @enderror
                             </div>
                         </div>

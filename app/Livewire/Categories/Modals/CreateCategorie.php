@@ -27,9 +27,9 @@ class CreateCategorie extends ModalComponent
             ]
         );
 
-        Category::create(['name' => $this->name]);
+        $categorie = Category::create(['name' => $this->name]);
 
-        $this->dispatch('categorie-created');
+        $this->dispatch('categorie-created', id: $categorie->id);
         $this->reset();
         $this->closeModal();
     }
