@@ -9,6 +9,10 @@
                 <div class="block-options">
                     @include('partials.export')
                     @can('Créer Produit')
+                    <button wire:click="$dispatch('openModal', { component: 'produits.modals.import-produits' })"
+                        class="btn btn-sm btn-alt-primary">
+                        <i class="fa fa-file-import"></i> Importer
+                    </button>
                     <button wire:click="$dispatch('openModal', { component: 'produits.modals.create-produit' })"
                         class="btn btn-sm btn-primary">
                         <i class="fa fa-plus"></i> Ajouter un produit

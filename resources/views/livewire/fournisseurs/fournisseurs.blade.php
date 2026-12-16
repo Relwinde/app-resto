@@ -8,6 +8,10 @@
                 <h3 class="block-title">{{ $pageHeader['subtitle'] }}</h3>
                 <div class="block-options">
                     @can('Créer Fournisseur')
+                    <button wire:click="$dispatch('openModal', { component: 'fournisseurs.modals.import-fournisseurs' })"
+                        class="btn btn-sm btn-alt-primary">
+                        <i class="fa fa-file-import"></i> Importer
+                    </button>
                     <button wire:click="$dispatch('openModal', { component: 'fournisseurs.modals.create-fournisseur' })"
                         class="btn btn-sm btn-primary">
                         <i class="fa fa-plus"></i> Ajouter un fournisseur
