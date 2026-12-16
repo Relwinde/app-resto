@@ -41,6 +41,8 @@
             #page-container.sidebar-o #page-footer { padding-left: 240px; }
             #page-container.sidebar-o.sidebar-mini #page-footer { padding-left: 60px; }
         }
+        /* Mode caisse : moins de marge en haut du contenu. */
+        #page-container.mode-caisse #main-container > .content { padding-top: .75rem; }
     </style>
 
     @livewireStyles
@@ -48,7 +50,11 @@
 </head>
 
 <body>
-    <div id="page-container" class="sidebar-o sidebar-dark enable-page-overlay side-scroll page-header-fixed main-content-narrow">
+    {{-- Mode caisse (écran tactile) : menu masqué, ouvert par le bouton ☰ du header ; pleine largeur. --}}
+    @php
+        $modeCaisse = $modeCaisse ?? false;
+    @endphp
+    <div id="page-container" class="sidebar-dark enable-page-overlay side-scroll page-header-fixed {{ $modeCaisse ? 'mode-caisse' : 'sidebar-o main-content-narrow' }}">
 
         <!-- Sidebar -->
         @include('partials.sidebar-left')

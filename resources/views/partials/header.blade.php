@@ -2,15 +2,18 @@
     <!-- Left Section -->
     <div class="d-flex align-items-center">
         <!-- Toggle Sidebar -->
-        <button type="button" class="btn btn-sm btn-dual mr-2 d-lg-none" data-toggle="layout" data-action="sidebar_toggle">
+        {{-- En mode caisse, le menu est masqué : ce bouton l'ouvre à toutes les tailles d'écran, en grand pour le doigt. --}}
+        <button type="button" class="btn {{ ($modeCaisse ?? false) ? '' : 'btn-sm d-lg-none' }} btn-dual mr-2" data-toggle="layout" data-action="sidebar_toggle" aria-label="Menu">
             <i class="fa fa-fw fa-bars"></i>
         </button>
         <!-- END Toggle Sidebar -->
 
         <!-- Toggle Mini Sidebar -->
+        @unless ($modeCaisse ?? false)
         <button type="button" class="btn btn-sm btn-dual mr-2 d-none d-lg-inline-block" data-toggle="layout" data-action="sidebar_mini_toggle">
             <i class="fa fa-fw fa-ellipsis-v"></i>
         </button>
+        @endunless
         <!-- END Toggle Mini Sidebar -->
 
         <!-- Open Search Section (visible on smaller screens) -->

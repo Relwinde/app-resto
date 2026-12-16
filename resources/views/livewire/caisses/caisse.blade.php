@@ -1,5 +1,17 @@
-<div>
+<div class="caisse-tactile">
     <style>
+        /* Écran tactile : pas de zoom au double appui ni de sélection de texte, retour visuel à l'appui (pas de survol au doigt). */
+        .caisse-tactile .btn, .caisse-tactile .nav-link {
+            touch-action: manipulation; -webkit-tap-highlight-color: transparent; user-select: none;
+        }
+        .caisse-tactile .btn:active { transform: scale(.97); }
+        /* Spécificité volontairement basse : tuiles (100 px) et touches du pavé (56 px) l'emportent. */
+        .caisse-tactile .btn { min-height: 44px; }
+        .caisse-tactile .min-w-0 { min-width: 0; }
+        [x-cloak] { display: none !important; }
+        .caisse-tactile .nav-tabs-block .nav-link { padding-top: .85rem; padding-bottom: .85rem; }
+        .caisse-tactile .form-control { min-height: 44px; }
+
         /* Bootstrap 4 (OneUI) n'a pas les utilitaires gap-* : on leur donne leur effet ici. */
         .gap-1 { gap: .25rem; }
         .gap-2 { gap: .5rem; }
@@ -13,488 +25,602 @@
         }
         .caisse-commandes .commande-actions .btn-action { flex: 1 1 auto; white-space: nowrap; }
         .caisse-commandes .min-w-0 { min-width: 0; }
+
+        /* Catégories : toutes visibles (retour à la ligne) ; sur mobile, une ligne qui défile. */
+        .caisse-categories { display: flex; flex-wrap: wrap; gap: .25rem; }
+        @media (max-width: 767.98px) {
+            .caisse-categories { flex-wrap: nowrap; overflow-x: auto; padding-bottom: .25rem; }
+            .caisse-categories .btn { flex: 0 0 auto; white-space: nowrap; }
+        }
+
+        /* Tuiles produits : grandes pour le doigt ; le badge indique la quantité déjà au panier. */
+        .caisse-tuile { border: 1px solid #e4e7ed; }
+        .caisse-tactile .caisse-tuile { min-height: 100px; }
+        .caisse-tuile .caisse-tuile-nom { font-size: 1rem; line-height: 1.25; }
+        .caisse-tuile .caisse-tuile-prix { font-size: 1rem; }
+        .caisse-tuile-active { border-color: #0665d0; box-shadow: inset 0 0 0 1px #0665d0; }
+        .caisse-tuile-qte { position: absolute; top: -.45rem; right: -.45rem; min-width: 1.6rem; font-size: .8rem; z-index: 1; }
+
+        /* Panier : reste visible sous le header fixe ; « Voir le panier » s'y arrête sous le header. */
+        #panier-caisse { scroll-margin-top: 5rem; }
+        @media (min-width: 992px) {
+            #panier-caisse { position: sticky; top: 5rem; }
+        }
+
+        /* Panier : boutons − / + / × carrés de 44 px, liste à la hauteur de l'écran. */
+        .caisse-panier-liste { max-height: 45vh; overflow-y: auto; }
+        .caisse-panier-liste td { padding-top: .5rem; padding-bottom: .5rem; }
+        .caisse-tactile .btn-carre { width: 44px; height: 44px; min-height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+        .caisse-quantite { min-width: 52px; font-size: 1.1rem; font-weight: 700; }
+
+        /* Panneau de saisie de quantité (pavé numérique). */
+        .caisse-pave-fond { position: fixed; inset: 0; z-index: 1050; background: rgba(0, 0, 0, .45); display: flex; align-items: center; justify-content: center; padding: 1rem; }
+        .caisse-pave-panneau { background: #fff; border-radius: .5rem; width: 100%; max-width: 340px; padding: 1.25rem; box-shadow: 0 10px 40px rgba(0, 0, 0, .3); }
+        .caisse-pave-affichage { font-size: 2rem; font-weight: 700; text-align: right; border: 1px solid #e4e7ed; border-radius: .375rem; padding: .25rem .75rem; min-height: 3.25rem; margin-bottom: .75rem; }
+
+        /* Barre du panier en bas d'écran (téléphone / tablette). */
+        .caisse-barre-mobile {
+            position: fixed; left: 0; right: 0; bottom: 0; z-index: 1031;
+            display: flex; align-items: center; justify-content: space-between; gap: .5rem;
+            padding: .6rem 1rem; background: #fff; box-shadow: 0 -.125rem .5rem rgba(0, 0, 0, .12);
+        }
     </style>
 
-    @include('partials.pages.header', ['pageHeader' => $pageHeader])
+    {{-- Barre de caisse --}}
+    @if (! $caisseEspeces && ! $caisseMobile)
+        <div class="alert alert-warning">
+            <i class="fa fa-exclamation-triangle mr-2"></i> Aucune caisse active configurée.
+        </div>
+    @else
+        <div class="block block-rounded mb-2">
+            <div class="block-content py-2 d-flex flex-wrap align-items-center gap-3">
 
-    <div class="content">
+                <div class="d-flex align-items-center">
+                    @if ($sessionActive)
+                        <span class="badge badge-success mr-2">Session ouverte</span>
+                        <span class="text-muted">
+                            depuis {{ $sessionActive->created_at->isToday() ? $sessionActive->created_at->format('H:i') : $sessionActive->created_at->format('d/m à H:i') }}
+                            · {{ $sessionActive->user->name }}
+                        </span>
+                    @else
+                        <span class="badge badge-secondary mr-2">Aucune session</span>
+                        <span class="text-muted d-none d-md-inline">Ouvrez une session pour enregistrer des ventes.</span>
+                    @endif
+                </div>
 
-        {{-- Alertes --}}
-        @if (! $caisseEspeces && ! $caisseMobile)
-            <div class="alert alert-warning">
-                <i class="fa fa-exclamation-triangle mr-2"></i> Aucune caisse active configurée.
+                @if ($caisseEspeces)
+                    <div class="text-nowrap">
+                        <i class="fa fa-coins text-warning mr-1"></i>
+                        <span class="text-muted">{{ $caisseEspeces->nom }}</span>
+                        <strong class="ml-1">{{ number_format($caisseEspeces->solde_actuel, 0, ',', ' ') }} FCFA</strong>
+                    </div>
+                @endif
+
+                @if ($caisseMobile)
+                    <div class="text-nowrap">
+                        <i class="fa fa-mobile-alt text-primary mr-1"></i>
+                        <span class="text-muted">{{ $caisseMobile->nom }}</span>
+                        <strong class="ml-1">{{ number_format($caisseMobile->solde_actuel, 0, ',', ' ') }} FCFA</strong>
+                    </div>
+                @endif
+
+                <div class="ml-auto d-flex gap-1">
+                    @if ($sessionActive)
+                        @can('Enregistrer Dépôt')
+                            <button type="button"
+                                wire:click="$dispatch('openModal', { component: 'caisses.modals.creer-depot' })"
+                                class="btn btn-alt-info">
+                                <i class="fa fa-fw fa-plus"></i> Dépôt
+                            </button>
+                        @endcan
+                        @can('Fermer Session Caisse')
+                            <button type="button"
+                                wire:click="$dispatch('openModal', { component: 'caisses.modals.fermer-session' })"
+                                class="btn btn-alt-danger">
+                                <i class="fa fa-fw fa-lock"></i> Fermer la session
+                            </button>
+                        @endcan
+                    @else
+                        @can('Ouvrir Session Caisse')
+                            <button type="button"
+                                wire:click="$dispatch('openModal', { component: 'caisses.modals.ouvrir-session' })"
+                                class="btn btn-warning">
+                                <i class="fa fa-fw fa-unlock"></i> Ouvrir la session
+                            </button>
+                        @endcan
+                    @endif
+
+                    {{-- Plein écran (comme une borne) ; conservé en changeant de page, Échap ou ce bouton le quittent. --}}
+                    <button type="button" wire:ignore class="btn btn-alt-secondary btn-carre"
+                        x-data="{ plein: !! document.fullscreenElement }"
+                        x-show="document.fullscreenEnabled"
+                        x-on:fullscreenchange.document="plein = !! document.fullscreenElement"
+                        @click="plein ? document.exitFullscreen() : document.documentElement.requestFullscreen()"
+                        :aria-label="plein ? 'Quitter le plein écran' : 'Plein écran'">
+                        <i class="fa fa-fw" :class="plein ? 'fa-compress' : 'fa-expand'"></i>
+                    </button>
+                </div>
+
             </div>
-        @elseif (! $sessionActive)
-            <div class="alert alert-warning d-flex align-items-center justify-content-between">
-                <span><i class="fa fa-exclamation-triangle mr-2"></i> Aucune session ouverte. Ouvrez une session pour enregistrer des ventes.</span>
-                @can('Ouvrir Session Caisse')
-                <button type="button"
-                    wire:click="$dispatch('openModal', { component: 'caisses.modals.ouvrir-session' })"
-                    class="btn btn-sm btn-warning ml-3">
-                    <i class="fa fa-fw fa-unlock mr-1"></i> Ouvrir session
-                </button>
+        </div>
+    @endif
+
+    <div class="row">
+
+        {{-- Colonne gauche --}}
+        <div class="col-lg-8 col-xl-9">
+
+            {{-- Onglets --}}
+            <ul class="nav nav-tabs nav-tabs-block mb-0" style="border-bottom: none;">
+                @can('Enregistrer Commande')
+                <li class="nav-item">
+                    <a class="nav-link {{ $vue === 'produits' ? 'active' : '' }}"
+                        wire:click.prevent="$set('vue', 'produits')"
+                        href="#" role="tab">
+                        <i class="fa fa-plus-circle mr-1"></i>
+                        Nouvelle commande
+                    </a>
+                </li>
                 @endcan
-            </div>
-        @endif
-
-        {{-- Status bar --}}
-        @if ($caisseEspeces || $caisseMobile)
-            <div class="block block-rounded mb-3">
-                <div class="block-content py-3">
-                    <div class="row align-items-center">
-
-                        {{-- Caisse Espèces --}}
-                        @if ($caisseEspeces)
-                        <div class="col-md-5 {{ $caisseMobile ? 'border-right' : '' }}">
-                            <div class="d-flex align-items-center">
-                                <i class="fa fa-coins fa-lg text-warning mr-3"></i>
-                                <div>
-                                    <strong>{{ $caisseEspeces->nom }}</strong>
-                                    <div class="text-muted small">
-                                        Solde : <strong class="text-dark">{{ number_format($caisseEspeces->solde_actuel, 0, ',', ' ') }} FCFA</strong>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
+                @can('Voir Activité Caisse')
+                <li class="nav-item">
+                    <a class="nav-link {{ $vue === 'commandes' ? 'active' : '' }}"
+                        wire:click.prevent="$set('vue', 'commandes')"
+                        href="#" role="tab">
+                        <i class="fa fa-list-ul mr-1"></i>
+                        Commandes en cours
+                        @if ($aTraiter > 0)
+                            <span class="badge badge-warning ml-1">{{ $aTraiter }}</span>
                         @endif
+                    </a>
+                </li>
+                @endcan
+            </ul>
 
-                        {{-- Caisse Mobile Money --}}
-                        @if ($caisseMobile)
-                        <div class="col-md-4">
-                            <div class="d-flex align-items-center">
-                                <i class="fa fa-mobile-alt fa-lg text-primary mr-3"></i>
-                                <div>
-                                    <strong>{{ $caisseMobile->nom }}</strong>
-                                    <div class="text-muted small">
-                                        Solde : <strong class="text-dark">{{ number_format($caisseMobile->solde_actuel, 0, ',', ' ') }} FCFA</strong>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        @endif
-
-                        {{-- Actions session --}}
-                        <div class="col-md-3 text-right">
-                            <div class="d-flex flex-column gap-2">
-                                @if ($sessionActive)
-                                    @can('Fermer Session Caisse')
-                                    <button type="button"
-                                        wire:click="$dispatch('openModal', { component: 'caisses.modals.fermer-session' })"
-                                        class="btn btn-sm btn-alt-danger">
-                                        <i class="fa fa-fw fa-lock"></i> Fermer session
-                                    </button>
-                                    @endcan
-                                    <div class="mt-2 small text-muted">
-                                        <span class="badge badge-success">Session ouverte</span>
-                                        <span class="ml-1">depuis {{ $sessionActive->created_at->format('d/m/Y à H:i') }} ({{ $sessionActive->user->name }})</span>
-                                    </div>
-                                @else
-                                    @can('Ouvrir Session Caisse')
-                                    <button type="button"
-                                        wire:click="$dispatch('openModal', { component: 'caisses.modals.ouvrir-session' })"
-                                        class="btn btn-sm btn-alt-success">
-                                        <i class="fa fa-fw fa-unlock"></i> Ouvrir session
-                                    </button>
-                                    @endcan
-                                    <div class="mt-2 small text-muted">
-                                        <span class="badge badge-secondary">Aucune session</span>
-                                    </div>
-                                @endif
-                            </div>
-
-                        </div>
-                        <div class="col-md-3 text-right">
-                            <div class="d-flex flex-column gap-2">
-                                @if ($sessionActive)
-                                    @can('Enregistrer Dépôt')
-                                        <button type="button"
-                                            wire:click="$dispatch('openModal', { component: 'caisses.modals.creer-depot' })"
-                                            class="btn btn-sm btn-info">
-                                            <i class="fa fa-fw fa-plus"></i> Ajouter dépôt
-                                        </button>
-                                    @endcan
-                                @endif
-                            </div>
+            {{-- Panel : Commandes en cours --}}
+            @can('Voir Activité Caisse')
+            @if ($vue === 'commandes')
+            <div wire:poll.10s class="pt-3">
+                @if ($commandes->isEmpty())
+                    <div class="block block-rounded">
+                        <div class="block-content py-5 text-center text-muted">
+                            <i class="fa fa-clipboard-list fa-3x mb-3 d-block opacity-50"></i>
+                            <h5>Aucune commande en cours</h5>
+                            <p class="mb-3">Créez une nouvelle commande depuis l'onglet ci-dessus.</p>
+                            @can('Enregistrer Commande')
+                            <button type="button" wire:click="$set('vue', 'produits')"
+                                class="btn btn-alt-primary">
+                                <i class="fa fa-plus mr-1"></i> Nouvelle commande
+                            </button>
+                            @endcan
                         </div>
                     </div>
-                </div>
-            </div>
-        @endif
+                @else
+                    {{-- Filtres par statut --}}
+                    <div class="d-flex flex-wrap gap-1 mb-3">
+                        <button type="button" wire:click="$set('filtreStatut', 'toutes')"
+                            class="btn {{ $filtreStatut === 'toutes' ? 'btn-primary' : 'btn-alt-secondary' }}">
+                            Toutes <span class="badge badge-light ml-1">{{ $commandes->count() }}</span>
+                        </button>
+                        @foreach (\App\Livewire\Caisses\Caisses::STATUTS as $statut => $libelle)
+                            <button type="button" wire:click="$set('filtreStatut', '{{ $statut }}')"
+                                class="btn {{ $filtreStatut === $statut ? 'btn-primary' : 'btn-alt-secondary' }}">
+                                {{ $libelle }} <span class="badge badge-light ml-1">{{ $compteurs[$statut] ?? 0 }}</span>
+                            </button>
+                        @endforeach
+                    </div>
 
-        <div class="row">
-
-            {{-- Colonne gauche --}}
-            <div class="col-lg-8">
-
-                {{-- Onglets --}}
-                <ul class="nav nav-tabs nav-tabs-block mb-0" style="border-bottom: none;">
-                    @can('Voir Activité Caisse')
-                    <li class="nav-item">
-                        <a class="nav-link {{ $vue === 'commandes' ? 'active' : '' }}"
-                            wire:click.prevent="$set('vue', 'commandes')"
-                            href="#" role="tab">
-                            <i class="fa fa-list-ul mr-1"></i>
-                            Commandes en cours
-                            @if ($commandes->count() > 0)
-                                <span class="badge badge-{{ $commandes->count() > 0 ? 'warning' : 'secondary' }} ml-1">
-                                    {{ $commandes->count() }}
-                                </span>
-                            @endif
-                        </a>
-                    </li>
-                    @endcan
-                    @can('Enregistrer Commande')
-                    <li class="nav-item">
-                        <a class="nav-link {{ $vue === 'produits' ? 'active' : '' }}"
-                            wire:click.prevent="$set('vue', 'produits')"
-                            href="#" role="tab">
-                            <i class="fa fa-plus-circle mr-1"></i>
-                            Nouvelle commande
-                        </a>
-                    </li>
-                    @endcan
-                </ul>
-
-                {{-- Panel : Commandes en cours --}}
-                @can('Voir Activité Caisse')
-                @if ($vue === 'commandes')
-                <div wire:poll.10s class="pt-3">
-                    @if ($commandes->isEmpty())
+                    @if ($commandesAffichees->isEmpty())
                         <div class="block block-rounded">
-                            <div class="block-content py-5 text-center text-muted">
-                                <i class="fa fa-clipboard-list fa-3x mb-3 d-block opacity-50"></i>
-                                <h5>Aucune commande en cours</h5>
-                                <p class="mb-3">Créez une nouvelle commande depuis l'onglet ci-dessus.</p>
-                                @can('Enregistrer Commande')
-                                <button type="button" wire:click="$set('vue', 'produits')"
-                                    class="btn btn-sm btn-alt-primary">
-                                    <i class="fa fa-plus mr-1"></i> Nouvelle commande
-                                </button>
-                                @endcan
-                            </div>
+                            <div class="block-content py-4 text-center text-muted">Aucune commande avec ce statut.</div>
                         </div>
                     @else
-                        <div class="caisse-commandes mb-4">
-                            @foreach ($commandes as $commande)
-                                @php
-                                    $badgeClass = match($commande->statut) {
-                                        'en_attente'     => 'badge-warning',
-                                        'en_preparation' => 'badge-info',
-                                        'servie'         => 'badge-primary',
-                                        'payee'          => 'badge-success',
-                                        default          => 'badge-secondary',
-                                    };
-                                    $borderColor = match($commande->statut) {
-                                        'en_attente'     => '#f0a30a',
-                                        'en_preparation' => '#70b9eb',
-                                        'servie'         => '#375a7f',
-                                        'payee'          => '#2d7d46',
-                                        default          => '#e4e7ed',
-                                    };
-                                    $libelleStatut = match($commande->statut) {
-                                        'en_attente'     => 'En attente',
-                                        'en_preparation' => 'En préparation',
-                                        'servie'         => 'Servie',
-                                        'payee'          => 'Payée',
-                                        default          => $commande->statut,
-                                    };
-                                @endphp
-                                <div wire:key="commande-{{ $commande->id }}">
-                                    <div class="block block-rounded h-100 mb-0 d-flex flex-column"
-                                        style="border-top: 3px solid {{ $borderColor }};">
-                                        <div class="block-content pt-3 pb-0 flex-grow-1">
+                    <div class="caisse-commandes mb-4">
+                        @foreach ($commandesAffichees as $commande)
+                            @php
+                                $badgeClass = match($commande->statut) {
+                                    'en_attente'     => 'badge-warning',
+                                    'en_preparation' => 'badge-info',
+                                    'servie'         => 'badge-primary',
+                                    'payee'          => 'badge-success',
+                                    default          => 'badge-secondary',
+                                };
+                                $borderColor = match($commande->statut) {
+                                    'en_attente'     => '#f0a30a',
+                                    'en_preparation' => '#70b9eb',
+                                    'servie'         => '#375a7f',
+                                    'payee'          => '#2d7d46',
+                                    default          => '#e4e7ed',
+                                };
+                                $libelleStatut = match($commande->statut) {
+                                    'en_attente'     => 'En attente',
+                                    'en_preparation' => 'En préparation',
+                                    'servie'         => 'Servie',
+                                    'payee'          => 'Payée',
+                                    default          => $commande->statut,
+                                };
+                            @endphp
+                            <div wire:key="commande-{{ $commande->id }}">
+                                <div class="block block-rounded h-100 mb-0 d-flex flex-column"
+                                    style="border-top: 3px solid {{ $borderColor }};">
+                                    <div class="block-content pt-3 pb-0 flex-grow-1">
 
-                                            {{-- En-tête --}}
-                                            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
-                                                <div class="min-w-0">
-                                                    <div class="font-w700 text-dark text-truncate" title="{{ $commande->numero }}">{{ $commande->numero }}</div>
-                                                    <span class="badge {{ $badgeClass }}">{{ $libelleStatut }}</span>
-                                                </div>
-                                                <small class="text-muted text-nowrap"
-                                                    title="{{ $commande->created_at->format('d/m/Y H:i:s') }}">
-                                                    {{ $commande->created_at->locale('fr')->diffForHumans() }}
-                                                </small>
+                                        {{-- En-tête --}}
+                                        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                                            <div class="min-w-0">
+                                                <div class="font-w700 text-dark text-truncate" title="{{ $commande->numero }}">{{ $commande->numero }}</div>
+                                                <span class="badge {{ $badgeClass }}">{{ $libelleStatut }}</span>
                                             </div>
-
-                                            {{-- Table / client / serveur --}}
-                                            <div class="mb-2 font-size-sm">
-                                                @if ($commande->table_numero || $commande->client_nom)
-                                                    <div class="text-truncate">
-                                                        @if ($commande->table_numero)
-                                                            <i class="fa fa-utensils text-muted mr-1"></i>
-                                                            <span>Table {{ $commande->table_numero }}</span>
-                                                        @endif
-                                                        @if ($commande->client_nom)
-                                                            <span class="text-muted ml-1">— {{ $commande->client_nom }}</span>
-                                                        @endif
-                                                    </div>
-                                                @endif
-                                                <div class="d-flex justify-content-between gap-2 text-muted">
-                                                    <span class="text-truncate"><i class="fa fa-user mr-1"></i>{{ $commande->user->name }}</span>
-                                                    <span class="text-nowrap"><i class="fa fa-clock mr-1"></i>{{ $commande->created_at->format('H:i') }}</span>
-                                                </div>
-                                            </div>
-
-                                            {{-- Articles --}}
-                                            <div class="mb-3">
-                                                <ul class="list-unstyled mb-0 font-size-sm">
-                                                    @foreach ($commande->items as $item)
-                                                        <li class="d-flex justify-content-between align-items-start gap-2 py-1 border-bottom">
-                                                            <span class="d-flex align-items-start min-w-0">
-                                                                <span class="badge badge-secondary mr-1 mt-1">×{{ (int) $item->quantite }}</span>
-                                                                <span>{{ $item->produit?->name ?? '—' }}</span>
-                                                            </span>
-                                                            <span class="text-muted text-nowrap">
-                                                                {{ number_format($item->sous_total, 0, ',', ' ') }}
-                                                            </span>
-                                                        </li>
-                                                    @endforeach
-                                                </ul>
-                                                <div class="d-flex justify-content-between align-items-baseline mt-2 font-w700">
-                                                    <span>Total</span>
-                                                    <span class="text-success font-size-lg text-nowrap">
-                                                        @if ((float) $commande->remise_montant > 0)
-                                                            <del class="text-muted font-w400 font-size-sm mr-1">{{ number_format($commande->montant_total, 0, ',', ' ') }}</del>
-                                                        @endif
-                                                        {{ number_format($commande->montant_net, 0, ',', ' ') }} FCFA
-                                                    </span>
-                                                </div>
-                                            </div>
-
+                                            <small class="text-muted text-nowrap"
+                                                title="{{ $commande->created_at->format('d/m/Y H:i:s') }}">
+                                                {{ $commande->created_at->locale('fr')->diffForHumans() }}
+                                            </small>
                                         </div>
 
-                                        {{-- Actions --}}
-                                        <div class="block-content block-content-full pt-0">
-                                            <div class="commande-actions d-flex flex-wrap gap-1">
+                                        {{-- Table / client / serveur --}}
+                                        <div class="mb-2 font-size-sm">
+                                            @if ($commande->table_numero || $commande->client_nom)
+                                                <div class="text-truncate">
+                                                    @if ($commande->table_numero)
+                                                        <i class="fa fa-utensils text-muted mr-1"></i>
+                                                        <span>Table {{ $commande->table_numero }}</span>
+                                                    @endif
+                                                    @if ($commande->client_nom)
+                                                        <span class="text-muted ml-1">— {{ $commande->client_nom }}</span>
+                                                    @endif
+                                                </div>
+                                            @endif
+                                            <div class="d-flex justify-content-between gap-2 text-muted">
+                                                <span class="text-truncate"><i class="fa fa-user mr-1"></i>{{ $commande->user->name }}</span>
+                                                <span class="text-nowrap"><i class="fa fa-clock mr-1"></i>{{ $commande->created_at->format('H:i') }}</span>
+                                            </div>
+                                        </div>
 
-                                                @can('Changer Statut Commande')
-                                                    @if ($commande->statut === 'en_attente')
+                                        {{-- Articles --}}
+                                        <div class="mb-3">
+                                            <ul class="list-unstyled mb-0 font-size-sm">
+                                                @foreach ($commande->items as $item)
+                                                    <li class="d-flex justify-content-between align-items-start gap-2 py-1 border-bottom">
+                                                        <span class="d-flex align-items-start min-w-0">
+                                                            <span class="badge badge-secondary mr-1 mt-1">×{{ (int) $item->quantite }}</span>
+                                                            <span>{{ $item->produit?->name ?? '—' }}</span>
+                                                        </span>
+                                                        <span class="text-muted text-nowrap">
+                                                            {{ number_format($item->sous_total, 0, ',', ' ') }}
+                                                        </span>
+                                                    </li>
+                                                @endforeach
+                                            </ul>
+                                            <div class="d-flex justify-content-between align-items-baseline mt-2 font-w700">
+                                                <span>Total</span>
+                                                <span class="text-success font-size-lg text-nowrap">
+                                                    @if ((float) $commande->remise_montant > 0)
+                                                        <del class="text-muted font-w400 font-size-sm mr-1">{{ number_format($commande->montant_total, 0, ',', ' ') }}</del>
+                                                    @endif
+                                                    {{ number_format($commande->montant_net, 0, ',', ' ') }} FCFA
+                                                </span>
+                                            </div>
+                                        </div>
+
+                                    </div>
+
+                                    {{-- Actions --}}
+                                    <div class="block-content block-content-full pt-0">
+                                        <div class="commande-actions d-flex flex-wrap gap-1">
+
+                                            @can('Changer Statut Commande')
+                                                @if ($commande->statut === 'en_attente')
+                                                    <button type="button"
+                                                        wire:click="changerStatut({{ $commande->id }}, 'en_preparation')"
+                                                        class="btn btn-alt-info btn-action">
+                                                        <i class="fa fa-fw fa-fire"></i> En préparation
+                                                    </button>
+                                                @elseif ($commande->statut === 'en_preparation')
+                                                    <button type="button"
+                                                        wire:click="changerStatut({{ $commande->id }}, 'servie')"
+                                                        class="btn btn-alt-primary btn-action">
+                                                        <i class="fa fa-fw fa-check-circle"></i> Servie
+                                                    </button>
+                                                @endif
+                                            @endcan
+
+                                            @if ($commande->statut !== 'payee')
+                                                @can('Encaisser Commande')
+                                                    @if ($sessionActive)
                                                         <button type="button"
-                                                            wire:click="changerStatut({{ $commande->id }}, 'en_preparation')"
-                                                            class="btn btn-sm btn-alt-info btn-action">
-                                                            <i class="fa fa-fw fa-fire"></i> En préparation
-                                                        </button>
-                                                    @elseif ($commande->statut === 'en_preparation')
-                                                        <button type="button"
-                                                            wire:click="changerStatut({{ $commande->id }}, 'servie')"
-                                                            class="btn btn-sm btn-alt-primary btn-action">
-                                                            <i class="fa fa-fw fa-check-circle"></i> Servie
+                                                            wire:click="$dispatch('openModal', { component: 'caisses.modals.encaisser-commande', arguments: { commande: {{ $commande->id }} } })"
+                                                            class="btn btn-success btn-action">
+                                                            <i class="fa fa-fw fa-money-bill-wave"></i> Encaisser
                                                         </button>
                                                     @endif
                                                 @endcan
 
-                                                @if ($commande->statut !== 'payee')
-                                                    @can('Encaisser Commande')
-                                                        @if ($sessionActive)
-                                                            <button type="button"
-                                                                wire:click="$dispatch('openModal', { component: 'caisses.modals.encaisser-commande', arguments: { commande: {{ $commande->id }} } })"
-                                                                class="btn btn-sm btn-success btn-action">
-                                                                <i class="fa fa-fw fa-money-bill-wave"></i> Encaisser
-                                                            </button>
-                                                        @endif
-                                                    @endcan
-
-                                                    @can('Annuler Commande')
-                                                        <button type="button"
-                                                            wire:click="$dispatch('openModal', { component: 'commandes.modals.annuler-commande', arguments: { commande: {{ $commande->id }} } })"
-                                                            class="btn btn-sm btn-alt-danger"
-                                                            title="Annuler">
-                                                            <i class="fa fa-fw fa-ban"></i>
-                                                        </button>
-                                                    @endcan
-                                                @endif
-
-                                                @can('Voir Détail Commande')
+                                                @can('Annuler Commande')
                                                     <button type="button"
-                                                        onclick="window.open('{{ route('commandes.recu', $commande->id) }}', '_blank', '{{ \App\Models\Boutique::current()->fenetreRecu() }},toolbar=0,menubar=0,location=0,scrollbars=yes')"
-                                                        class="btn btn-sm btn-alt-secondary"
-                                                        title="Imprimer le reçu">
-                                                        <i class="fa fa-fw fa-print"></i>
+                                                        wire:click="$dispatch('openModal', { component: 'commandes.modals.annuler-commande', arguments: { commande: {{ $commande->id }} } })"
+                                                        class="btn btn-alt-danger"
+                                                        aria-label="Annuler la commande">
+                                                        <i class="fa fa-fw fa-ban"></i> Annuler
                                                     </button>
                                                 @endcan
+                                            @endif
 
-                                            </div>
+                                            @can('Voir Détail Commande')
+                                                <button type="button"
+                                                    onclick="window.open('{{ route('commandes.recu', $commande->id) }}', '_blank', '{{ \App\Models\Boutique::current()->fenetreRecu() }},toolbar=0,menubar=0,location=0,scrollbars=yes')"
+                                                    class="btn btn-alt-secondary"
+                                                    aria-label="Imprimer le reçu">
+                                                    <i class="fa fa-fw fa-print"></i> Reçu
+                                                </button>
+                                            @endcan
+
                                         </div>
                                     </div>
                                 </div>
-                            @endforeach
-                        </div>
-                    @endif
-                </div>
-                @endif
-                @endcan
-
-                {{-- Panel : Nouvelle commande (catalogue produits) --}}
-                @can('Enregistrer Commande')
-                @if ($vue === 'produits')
-                <div class="block block-rounded mt-0" style="border-top-left-radius: 0;">
-                    <div class="block-content pb-2">
-                        <div class="row mb-3">
-                            <div class="col-sm-6">
-                                <input wire:model.live="search" type="search"
-                                    class="form-control form-control-alt form-control-sm"
-                                    placeholder="Rechercher un produit...">
                             </div>
-                            <div class="col-sm-6">
-                                <select wire:model.live="categorieId"
-                                    class="form-control form-control-alt form-control-sm">
-                                    <option value="0">Toutes les catégories</option>
-                                    @foreach ($categories as $cat)
-                                        <option value="{{ $cat->id }}">{{ $cat->name }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
-                        </div>
-
-                        <div class="row row-deck">
-                            @forelse ($produits as $produit)
-                                @php $epuise = $produit->is_suppliable && $produit->stock_actuel <= 0; @endphp
-                                <div class="col-6 col-sm-4 col-md-3 mb-3">
-                                    <button type="button"
-                                        wire:click="ajouterProduit({{ $produit->id }})"
-                                        class="btn btn-block btn-alt-secondary text-left p-2 h-100"
-                                        style="border: 1px solid #e4e7ed;{{ $epuise ? ' opacity: 0.5;' : '' }}"
-                                        @disabled($epuise)>
-                                        <div class="font-w600 font-size-sm text-dark mb-1"
-                                            style="line-height:1.3;">{{ $produit->name }}</div>
-                                        <div class="text-success font-size-sm font-w600">
-                                            {{ number_format($produit->prix_vente, 0, ',', ' ') }} FCFA
-                                        </div>
-                                        <div class="text-muted font-size-xs">{{ $produit->category?->name }}</div>
-                                        @if ($produit->is_suppliable)
-                                            @if ($epuise)
-                                                <div class="text-danger font-size-xs font-w600">Épuisé</div>
-                                            @else
-                                                <div class="text-muted font-size-xs">
-                                                    Stock : {{ number_format($produit->stock_actuel, 0, ',', ' ') }} {{ $produit->unite }}
-                                                </div>
-                                            @endif
-                                        @endif
-                                    </button>
-                                </div>
-                            @empty
-                                <div class="col-12 text-center text-muted py-4">Aucun produit trouvé.</div>
-                            @endforelse
-                        </div>
+                        @endforeach
                     </div>
-                </div>
+                    @endif
                 @endif
-                @endcan
-
             </div>
+            @endif
+            @endcan
 
-            {{-- Colonne droite : Panier (toujours visible) --}}
-            <div class="col-lg-4">
-                <div class="block block-rounded" style="position:sticky; top:1rem;">
-                    <div class="block-header block-header-default">
-                        <h3 class="block-title">
-                            <i class="fa fa-shopping-cart mr-2"></i> Panier
-                        </h3>
-                        @if (! empty($panier))
-                            <div class="block-options">
-                                <button type="button" wire:click="vider"
-                                    class="btn btn-sm btn-alt-danger" title="Vider le panier">
-                                    <i class="fa fa-fw fa-trash"></i>
+            {{-- Panel : Nouvelle commande (catalogue produits) --}}
+            @can('Enregistrer Commande')
+            @if ($vue === 'produits')
+            <div class="block block-rounded mt-0" style="border-top-left-radius: 0;">
+                <div class="block-content pb-2">
+
+                    {{-- Recherche : × pour effacer au doigt. Avec un clavier physique, Entrée ajoute le produit
+                         s'il est seul à correspondre et Échap efface. Le curseur ne s'y place seul qu'avec une souris
+                         (sur écran tactile, cela ouvrirait le clavier virtuel). --}}
+                    <div class="input-group mb-2">
+                        <div class="input-group-prepend">
+                            <span class="input-group-text"><i class="fa fa-search"></i></span>
+                        </div>
+                        <input wire:model.live.debounce.250ms="search" type="text"
+                            wire:keydown.enter.prevent="ajouterRecherche"
+                            wire:keydown.escape="$set('search', '')"
+                            x-data x-init="if (window.matchMedia('(pointer: fine)').matches) $nextTick(() => $el.focus())"
+                            class="form-control form-control-alt"
+                            placeholder="Rechercher un produit…">
+                        @if ($search !== '')
+                            <div class="input-group-append">
+                                <button type="button" wire:click="$set('search', '')" class="btn btn-alt-secondary btn-carre" aria-label="Effacer la recherche">
+                                    <i class="fa fa-times"></i>
                                 </button>
                             </div>
                         @endif
                     </div>
-                    <div class="block-content">
 
-                        <div class="row mb-3">
-                            <div class="col-6">
-                                <input wire:model="table_numero" type="text"
-                                    class="form-control form-control-sm form-control-alt"
-                                    placeholder="Table n°">
-                            </div>
-                            <div class="col-6">
-                                <input wire:model="client_nom" type="text"
-                                    class="form-control form-control-sm form-control-alt"
-                                    placeholder="Nom client">
-                            </div>
-                        </div>
-
-                        @if (empty($panier))
-                            <p class="text-center text-muted py-3 small">
-                                <i class="fa fa-shopping-cart fa-2x d-block mb-2 opacity-50"></i>
-                                @if ($vue === 'commandes')
-                                    @can('Enregistrer Commande')
-                                    <button type="button" wire:click="$set('vue', 'produits')"
-                                        class="btn btn-sm btn-alt-primary mt-2">
-                                        <i class="fa fa-plus mr-1"></i> Ajouter des produits
-                                    </button>
-                                    @endcan
-                                @else
-                                    Cliquez sur un produit pour l'ajouter
-                                @endif
-                            </p>
-                        @else
-                            <div class="mb-3" style="max-height: 320px; overflow-y: auto;">
-                                <table class="table table-sm table-borderless mb-0">
-                                    <tbody>
-                                        @foreach ($panier as $id => $item)
-                                            <tr>
-                                                <td class="pl-0 font-size-sm">
-                                                    <div class="font-w600">{{ $item['nom'] }}</div>
-                                                    <div class="text-muted">
-                                                        {{ number_format($item['prix_unitaire'], 0, ',', ' ') }} FCFA
-                                                    </div>
-                                                </td>
-                                                <td class="text-center align-middle" style="white-space:nowrap;">
-                                                    <button type="button" wire:click="decrementer({{ $id }})"
-                                                        class="btn btn-xs btn-alt-secondary px-1">
-                                                        <i class="fa fa-minus"></i>
-                                                    </button>
-                                                    <span class="mx-1 font-w600">{{ $item['quantite'] }}</span>
-                                                    <button type="button" wire:click="incrementer({{ $id }})"
-                                                        class="btn btn-xs btn-alt-secondary px-1">
-                                                        <i class="fa fa-plus"></i>
-                                                    </button>
-                                                </td>
-                                                <td class="text-right align-middle pr-0 font-size-sm font-w600">
-                                                    {{ number_format($item['sous_total'], 0, ',', ' ') }}
-                                                </td>
-                                                <td class="align-middle pr-0">
-                                                    <button type="button" wire:click="retirer({{ $id }})"
-                                                        class="btn btn-xs btn-alt-danger">
-                                                        <i class="fa fa-times"></i>
-                                                    </button>
-                                                </td>
-                                            </tr>
-                                        @endforeach
-                                    </tbody>
-                                </table>
-                            </div>
-
-                            <div class="d-flex justify-content-between align-items-center border-top pt-3 mb-3">
-                                <span class="font-w700 font-size-h5">TOTAL</span>
-                                <span class="font-w700 font-size-h5 text-success">
-                                    {{ number_format($total, 0, ',', ' ') }} FCFA
-                                </span>
-                            </div>
-
-                            @can('Enregistrer Commande')
-                            <button type="button" wire:click="enregistrerCommande"
-                                wire:loading.attr="disabled"
-                                class="btn btn-primary btn-block btn-lg"
-                                {{ ! $sessionActive ? 'disabled' : '' }}>
-                                <span wire:loading.remove wire:target="enregistrerCommande">
-                                    <i class="fa fa-fw fa-check"></i> Enregistrer la commande
-                                </span>
-                                <span wire:loading wire:target="enregistrerCommande">
-                                    <i class="fa fa-fw fa-spinner fa-spin"></i> Enregistrement...
-                                </span>
+                    {{-- Catégories --}}
+                    <div class="caisse-categories mb-3">
+                        <button type="button" wire:click="$set('categorieId', 0)"
+                            class="btn {{ $categorieId === 0 ? 'btn-primary' : 'btn-alt-secondary' }}">
+                            Tout
+                        </button>
+                        @foreach ($categories as $cat)
+                            <button type="button" wire:click="$set('categorieId', {{ $cat->id }})"
+                                class="btn {{ $categorieId === $cat->id ? 'btn-primary' : 'btn-alt-secondary' }}">
+                                {{ $cat->name }}
+                                <span class="badge {{ $categorieId === $cat->id ? 'badge-light' : 'badge-secondary' }} ml-1">{{ $cat->products_count }}</span>
                             </button>
-                            @endcan
-                        @endif
+                        @endforeach
+                    </div>
 
+                    <div class="row row-deck">
+                        @forelse ($produits as $produit)
+                            @php
+                                $epuise   = $produit->stock_dispo !== null && $produit->stock_dispo <= 0;
+                                $quantite = $panier[$produit->id]['quantite'] ?? 0;
+                            @endphp
+                            <div class="col-6 col-md-4 col-lg-3 col-xl-2 mb-3" wire:key="produit-{{ $produit->id }}">
+                                <button type="button"
+                                    wire:click="ajouterProduit({{ $produit->id }})"
+                                    class="btn btn-block btn-alt-secondary text-left p-2 h-100 position-relative caisse-tuile {{ $quantite ? 'caisse-tuile-active' : '' }}"
+                                    @if ($epuise) style="opacity: 0.5;" @endif
+                                    @disabled($epuise)>
+                                    @if ($quantite)
+                                        <span class="badge badge-pill badge-primary caisse-tuile-qte">{{ $quantite }}</span>
+                                    @endif
+                                    <div class="caisse-tuile-nom font-w600 text-dark mb-1">{{ $produit->name }}</div>
+                                    <div class="caisse-tuile-prix text-success font-w600">
+                                        {{ number_format($produit->prix_vente, 0, ',', ' ') }} FCFA
+                                    </div>
+                                    @if ($categorieId === 0 && $produit->category)
+                                        <div class="text-muted font-size-sm">{{ $produit->category->name }}</div>
+                                    @endif
+                                    @if ($produit->stock_dispo !== null)
+                                        @if ($epuise)
+                                            <div class="text-danger font-size-sm font-w600">Épuisé</div>
+                                        @else
+                                            <div class="text-muted font-size-sm">
+                                                Stock : {{ number_format($produit->stock_dispo, 0, ',', ' ') }} {{ $produit->unite }}
+                                            </div>
+                                        @endif
+                                    @endif
+                                </button>
+                            </div>
+                        @empty
+                            <div class="col-12 text-center text-muted py-4">Aucun produit trouvé.</div>
+                        @endforelse
                     </div>
                 </div>
             </div>
+            @endif
+            @endcan
 
         </div>
+
+        {{-- Colonne droite : Panier (toujours visible) --}}
+        <div class="col-lg-4 col-xl-3">
+            <div class="block block-rounded" id="panier-caisse" x-data="{ pave: null, saisie: '' }">
+                <div class="block-header block-header-default">
+                    <h3 class="block-title">
+                        <i class="fa fa-shopping-cart mr-2"></i> Panier
+                        @if ($articles > 0)
+                            <span class="badge badge-primary ml-1">{{ $articles }}</span>
+                        @endif
+                    </h3>
+                    @if (! empty($panier))
+                        <div class="block-options">
+                            <button type="button" wire:click="vider"
+                                class="btn btn-alt-danger" aria-label="Vider le panier">
+                                <i class="fa fa-fw fa-trash"></i> Vider
+                            </button>
+                        </div>
+                    @endif
+                </div>
+                <div class="block-content">
+
+                    <div class="row mb-3">
+                        <div class="col-6">
+                            <input wire:model="table_numero" type="text"
+                                class="form-control form-control-alt"
+                                placeholder="Table n°">
+                        </div>
+                        <div class="col-6">
+                            <input wire:model="client_nom" type="text"
+                                class="form-control form-control-alt"
+                                placeholder="Nom client">
+                        </div>
+                    </div>
+
+                    @if (empty($panier))
+                        <p class="text-center text-muted py-3 small">
+                            <i class="fa fa-shopping-cart fa-2x d-block mb-2 opacity-50"></i>
+                            @if ($vue === 'commandes')
+                                @can('Enregistrer Commande')
+                                <button type="button" wire:click="$set('vue', 'produits')"
+                                    class="btn btn-alt-primary mt-2">
+                                    <i class="fa fa-plus mr-1"></i> Ajouter des produits
+                                </button>
+                                @endcan
+                            @else
+                                Cliquez sur un produit pour l'ajouter
+                            @endif
+                        </p>
+                    @else
+                        {{-- Chaque article sur deux lignes : nom et ×, puis − quantité + et sous-total.
+                             Toucher la quantité ouvre le pavé numérique. --}}
+                        <div class="caisse-panier-liste mb-3">
+                            @foreach ($panier as $id => $item)
+                                <div class="py-2 border-bottom" wire:key="panier-{{ $id }}">
+                                    <div class="d-flex justify-content-between align-items-start gap-2">
+                                        <div class="min-w-0">
+                                            <div class="font-w600">{{ $item['nom'] }}</div>
+                                            <div class="text-muted font-size-sm">{{ number_format($item['prix_unitaire'], 0, ',', ' ') }} FCFA</div>
+                                        </div>
+                                        <button type="button" wire:click="retirer({{ $id }})"
+                                            class="btn btn-alt-danger btn-carre flex-shrink-0" aria-label="Retirer {{ $item['nom'] }}">
+                                            <i class="fa fa-times"></i>
+                                        </button>
+                                    </div>
+                                    <div class="d-flex justify-content-between align-items-center mt-1">
+                                        <div class="d-flex align-items-center gap-1">
+                                            <button type="button" wire:click="decrementer({{ $id }})"
+                                                class="btn btn-alt-secondary btn-carre" aria-label="Diminuer">
+                                                <i class="fa fa-minus"></i>
+                                            </button>
+                                            <button type="button" class="btn btn-light caisse-quantite"
+                                                @click="pave = { id: {{ $id }}, nom: @js($item['nom']) }; saisie = '{{ $item['quantite'] }}'"
+                                                aria-label="Saisir la quantité">
+                                                {{ $item['quantite'] }}
+                                            </button>
+                                            <button type="button" wire:click="incrementer({{ $id }})"
+                                                class="btn btn-alt-secondary btn-carre" aria-label="Augmenter">
+                                                <i class="fa fa-plus"></i>
+                                            </button>
+                                        </div>
+                                        <span class="font-w700">{{ number_format($item['sous_total'], 0, ',', ' ') }}</span>
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+
+                        <div class="d-flex justify-content-between align-items-center border-top pt-3 mb-3">
+                            <span class="font-w700 font-size-h5">TOTAL</span>
+                            <span class="font-w700 font-size-h5 text-success">
+                                {{ number_format($total, 0, ',', ' ') }} FCFA
+                            </span>
+                        </div>
+
+                        @can('Enregistrer Commande')
+                        <button type="button" wire:click="enregistrerCommande"
+                            wire:loading.attr="disabled" wire:target="enregistrerCommande"
+                            class="btn btn-primary btn-block btn-lg mb-2"
+                            {{ ! $sessionActive ? 'disabled' : '' }}>
+                            <span wire:loading.remove wire:target="enregistrerCommande">
+                                <i class="fa fa-fw fa-check"></i> Enregistrer la commande
+                            </span>
+                            <span wire:loading wire:target="enregistrerCommande">
+                                <i class="fa fa-fw fa-spinner fa-spin"></i> Enregistrement...
+                            </span>
+                        </button>
+                        @can('Encaisser Commande')
+                            @if ($sessionActive)
+                                <button type="button" wire:click="enregistrerCommande(true)"
+                                    wire:loading.attr="disabled" wire:target="enregistrerCommande"
+                                    class="btn btn-success btn-block mb-3"
+                                    title="Enregistre la commande puis ouvre directement l'encaissement">
+                                    <i class="fa fa-fw fa-money-bill-wave"></i> Enregistrer et encaisser
+                                </button>
+                            @endif
+                        @endcan
+                        @endcan
+                    @endif
+
+                </div>
+
+                {{-- Pavé numérique de la quantité --}}
+                <div class="caisse-pave-fond" x-show="pave" x-cloak x-transition.opacity
+                    @click.self="pave = null" @keydown.escape.window="pave = null">
+                    <div class="caisse-pave-panneau" x-show="pave">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <div class="min-w-0">
+                                <div class="text-muted font-size-sm">Quantité</div>
+                                <div class="font-w700 text-truncate" x-text="pave?.nom"></div>
+                            </div>
+                            <button type="button" class="btn btn-alt-secondary btn-carre flex-shrink-0" @click="pave = null" aria-label="Fermer">
+                                <i class="fa fa-times"></i>
+                            </button>
+                        </div>
+                        <div class="caisse-pave-affichage" x-text="saisie === '' ? '0' : saisie"></div>
+                        <x-pave-numerique :max="3" />
+                        <div class="d-flex gap-2 mt-3">
+                            <button type="button" class="btn btn-alt-secondary btn-lg flex-fill" @click="pave = null">Annuler</button>
+                            <button type="button" class="btn btn-primary btn-lg flex-fill"
+                                @click="$wire.definirQuantite(pave.id, parseInt(saisie || '0', 10)); pave = null">
+                                Valider
+                            </button>
+                        </div>
+                        <div class="text-muted font-size-sm text-center mt-2">0 retire l'article du panier.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
     </div>
 
-    {{-- Modals --}}
+    {{-- Barre du panier en bas d'écran (téléphone / tablette) --}}
+    @if (! empty($panier))
+        {{-- Posée juste au-dessus du pied de page fixe, dont la hauteur varie avec la largeur d'écran. --}}
+        <div class="caisse-barre-mobile d-lg-none"
+            x-data="{ placer() { $el.style.bottom = (document.getElementById('page-footer')?.offsetHeight || 0) + 'px'; } }"
+            x-init="placer()" @resize.window="placer()">
+            <div class="font-size-sm">
+                <i class="fa fa-shopping-cart mr-1"></i>
+                {{ $articles }} article{{ $articles > 1 ? 's' : '' }} ·
+                <strong class="text-success">{{ number_format($total, 0, ',', ' ') }} FCFA</strong>
+            </div>
+            <button type="button" class="btn btn-primary"
+                onclick="document.getElementById('panier-caisse').scrollIntoView({ behavior: 'smooth', block: 'start' })">
+                Voir le panier
+            </button>
+        </div>
+        {{-- Réserve la place de la barre pour ne rien masquer en bas de page. --}}
+        <div class="d-lg-none" style="height: 4rem;"></div>
+    @endif
 
 </div>

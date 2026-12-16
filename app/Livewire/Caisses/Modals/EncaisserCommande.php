@@ -36,6 +36,12 @@ class EncaisserCommande extends ModalComponent
         $this->commande->loadMissing(['items.produit', 'caisse']);
     }
 
+    /** Bouton « Montant exact » : le client donne exactement la part à payer en espèces (remise comprise). */
+    public function montantExact(): void
+    {
+        $this->montant_recu = (string) round($this->montants()['partEspeces'], 2);
+    }
+
     public function updatedRemiseType(): void
     {
         $this->remise_valeur = '';

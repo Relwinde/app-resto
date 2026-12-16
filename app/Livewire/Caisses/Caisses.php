@@ -20,6 +20,26 @@ class Caisses extends Component
     public string $table_numero = '';
     public string $client_nom   = '';
 
+    /** Filtre de l'onglet « Commandes en cours » : toutes, ou un statut. */
+    public string $filtreStatut = 'toutes';
+
+    /** Statuts affichés dans l'onglet « Commandes en cours », dans l'ordre des filtres. */
+    public const STATUTS = [
+        'en_attente'     => 'En attente',
+        'en_preparation' => 'En préparation',
+        'servie'         => 'Servies',
+        'payee'          => 'Payées',
+    ];
+
+    /** Quantité maximale d'un article saisie au pavé numérique. */
+    public const QUANTITE_MAX = 999;
+
+    public function mount(): void
+    {
+        // Qui peut vendre arrive directement sur le catalogue.
+        $this->vue = Gate::allows('Enregistrer Commande') ? 'produits' : 'commandes';
+    }
+
     #[On('session-ouverte')]
     #[On('depense-payee')]
     #[On('commande-encaissee')]
@@ -33,50 +53,96 @@ class Caisses extends Component
         $caisseMobile  = Caisse::where('type', 'mobile_money')->where('statut', 'active')->first();
         $sessionActive = $caisseEspeces?->sessionActive();
 
+        // Commandes à traiter d'abord (plus récentes en premier), payées ensuite.
         $commandes = Commande::with(['items.produit', 'user'])
-            ->whereIn('statut', ['en_attente', 'en_preparation', 'servie', 'payee'])
+            ->whereIn('statut', array_keys(self::STATUTS))
             ->when($sessionActive, fn ($q) => $q->where('session_caisse_id', $sessionActive->id))
+            ->orderByRaw("statut = 'payee'")
             ->orderBy('created_at', 'desc')
             ->get();
 
-        $produits = Product::with('category')
+        $compteurs          = $commandes->countBy('statut');
+        $aTraiter           = $commandes->where('statut', '!=', 'payee')->count();
+        $commandesAffichees = $this->filtreStatut === 'toutes'
+            ? $commandes
+            : $commandes->where('statut', $this->filtreStatut);
+
+        // Stock en une requête (même règle que Product::stock_actuel) au lieu de deux requêtes par produit.
+        $produits = Product::with('category:id,name')
             ->when($this->categorieId, fn ($q) => $q->where('category_id', $this->categorieId))
             ->when($this->search, fn ($q) => $q->where('name', 'like', "%{$this->search}%"))
             ->whereNotNull('prix_vente')
+            ->withSum('stockMovements as entrees', 'quantite')
+            ->withSum(['commandeItems as vendus' => fn ($q) => $q->whereHas('commande', fn ($c) => $c->where('statut', 'payee'))], 'quantite')
             ->orderBy('name')
-            ->get();
+            ->get()
+            ->each(function (Product $p) {
+                $p->stock_dispo = $p->is_suppliable ? (float) $p->entrees - (float) $p->vendus : null;
+            });
 
-        $categories = Category::orderBy('name')->get();
-        $total      = collect($this->panier)->sum('sous_total');
+        // Catégories ayant au moins un produit vendable, avec leur nombre de produits.
+        $categories = Category::withCount(['products' => fn ($q) => $q->whereNotNull('prix_vente')])
+            ->orderBy('name')
+            ->get()
+            ->where('products_count', '>', 0);
 
-        $pageHeader = [
-            'title'       => 'Caisse',
-            'subtitle'    => $caisseEspeces?->nom ?? 'Caisse',
-            'breadcrumbs' => [
-                ['label' => 'Accueil', 'url' => route('dashboard')],
-                ['label' => 'Caisse'],
-            ],
-        ];
+        $total    = collect($this->panier)->sum('sous_total');
+        $articles = (int) collect($this->panier)->sum('quantite');
 
         return view('livewire.caisses.caisse', compact(
-            'caisseEspeces', 'caisseMobile', 'sessionActive', 'commandes', 'produits', 'categories', 'total', 'pageHeader'
-        ))->layout('components.layouts.app', ['title' => 'Caisse']);
+            'caisseEspeces', 'caisseMobile', 'sessionActive', 'commandes', 'commandesAffichees', 'compteurs', 'aTraiter',
+            'produits', 'categories', 'total', 'articles'
+        ))->layout('components.layouts.app', ['title' => 'Caisse', 'modeCaisse' => true]);
     }
 
     // ── Panier ────────────────────────────────────────────────────────────────
 
     public function ajouterProduit(int $id): void
     {
+        $this->ajouter($id);
+    }
+
+    /** Entrée dans la recherche : ajoute le produit s'il n'y a pas d'ambiguïté, puis vide la recherche. */
+    public function ajouterRecherche(): void
+    {
+        $terme = trim($this->search);
+        if ($terme === '') {
+            return;
+        }
+
+        $candidats = Product::whereNotNull('prix_vente')
+            ->when($this->categorieId, fn ($q) => $q->where('category_id', $this->categorieId))
+            ->where('name', 'like', "%{$terme}%")
+            ->get(['id', 'name']);
+
+        $produit = $candidats->first(fn (Product $p) => mb_strtolower($p->name) === mb_strtolower($terme))
+            ?? ($candidats->count() === 1 ? $candidats->first() : null);
+
+        if (! $produit) {
+            $this->dispatch('notify', type: 'warning', message: $candidats->isEmpty()
+                ? 'Aucun produit ne correspond.'
+                : 'Plusieurs produits correspondent : précisez la recherche ou cliquez sur le produit.');
+            return;
+        }
+
+        if ($this->ajouter($produit->id)) {
+            $this->search = '';
+        }
+    }
+
+    /** Ajoute une unité du produit au panier ; false si le stock ne le permet pas. */
+    private function ajouter(int $id): bool
+    {
         $produit = Product::find($id);
         if (! $produit) {
-            return;
+            return false;
         }
 
         $quantiteCible = ($this->panier[$id]['quantite'] ?? 0) + 1;
 
         if ($produit->is_suppliable && $quantiteCible > $produit->stock_actuel) {
             $this->dispatch('notify', message: "Stock insuffisant pour {$produit->name}.", type: 'error');
-            return;
+            return false;
         }
 
         if (isset($this->panier[$id])) {
@@ -91,6 +157,8 @@ class Caisses extends Component
                 'sous_total'    => (float) $produit->prix_vente,
             ];
         }
+
+        return true;
     }
 
     public function incrementer(int $id): void
@@ -108,6 +176,34 @@ class Caisses extends Component
 
         $this->panier[$id]['quantite']++;
         $this->panier[$id]['sous_total'] = $this->panier[$id]['quantite'] * $this->panier[$id]['prix_unitaire'];
+    }
+
+    /** Quantité saisie au pavé numérique : 0 retire l'article ; refusée au-delà du stock disponible. */
+    public function definirQuantite(int $id, int $quantite): void
+    {
+        if (! isset($this->panier[$id])) {
+            return;
+        }
+
+        if ($quantite <= 0) {
+            unset($this->panier[$id]);
+            return;
+        }
+
+        if ($quantite > self::QUANTITE_MAX) {
+            $this->dispatch('notify', message: 'Quantité maximale : '.self::QUANTITE_MAX.'.', type: 'error');
+            return;
+        }
+
+        $produit = Product::find($id);
+        if ($produit && $produit->is_suppliable && $quantite > $produit->stock_actuel) {
+            $stock = rtrim(rtrim(number_format((float) $produit->stock_actuel, 2, ',', ' '), '0'), ',');
+            $this->dispatch('notify', message: "Stock insuffisant pour {$produit->name} (disponible : {$stock}).", type: 'error');
+            return;
+        }
+
+        $this->panier[$id]['quantite']   = $quantite;
+        $this->panier[$id]['sous_total'] = $quantite * $this->panier[$id]['prix_unitaire'];
     }
 
     public function decrementer(int $id): void
@@ -137,7 +233,8 @@ class Caisses extends Component
 
     // ── Enregistrement commande ───────────────────────────────────────────────
 
-    public function enregistrerCommande(): void
+    /** Enregistre le panier en commande ; avec $encaisser, ouvre ensuite l'encaissement (vente au comptoir). */
+    public function enregistrerCommande(bool $encaisser = false): void
     {
         Gate::authorize('Enregistrer Commande');
 
@@ -170,9 +267,15 @@ class Caisses extends Component
             ]);
         }
 
+        // On reste sur le catalogue pour le client suivant.
         $this->vider();
-        $this->vue = 'commandes';
         $this->dispatch('commande-enregistree');
+
+        if ($encaisser && $sessionActive && Gate::allows('Encaisser Commande')) {
+            $this->dispatch('openModal', component: 'caisses.modals.encaisser-commande', arguments: ['commande' => $commande->id]);
+        } else {
+            $this->dispatch('notify', message: "Commande {$commande->numero} enregistrée.", type: 'success');
+        }
     }
 
     // ── Gestion statuts ───────────────────────────────────────────────────────
