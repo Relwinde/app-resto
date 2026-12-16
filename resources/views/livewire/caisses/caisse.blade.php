@@ -1,4 +1,5 @@
-<div class="caisse-tactile">
+{{-- pave / saisie : état du pavé numérique de quantité (ouvert depuis le panier, affiché à la fin de la vue). --}}
+<div class="caisse-tactile" x-data="{ pave: null, saisie: '' }">
     <style>
         /* Écran tactile : pas de zoom au double appui ni de sélection de texte, retour visuel à l'appui (pas de survol au doigt). */
         .caisse-tactile .btn, .caisse-tactile .nav-link {
@@ -39,7 +40,8 @@
         .caisse-tuile .caisse-tuile-nom { font-size: 1rem; line-height: 1.25; }
         .caisse-tuile .caisse-tuile-prix { font-size: 1rem; }
         .caisse-tuile-active { border-color: #0665d0; box-shadow: inset 0 0 0 1px #0665d0; }
-        .caisse-tuile-qte { position: absolute; top: -.45rem; right: -.45rem; min-width: 1.6rem; font-size: .8rem; z-index: 1; }
+        /* Sélecteur à deux classes pour l'emporter sur Bootstrap (.btn .badge { position: relative }). */
+        .caisse-tuile .caisse-tuile-qte { position: absolute; top: -.45rem; right: -.45rem; min-width: 1.6rem; font-size: .8rem; z-index: 1; }
 
         /* Panier : reste visible sous le header fixe ; « Voir le panier » s'y arrête sous le header. */
         #panier-caisse { scroll-margin-top: 5rem; }
@@ -455,7 +457,7 @@
 
         {{-- Colonne droite : Panier (toujours visible) --}}
         <div class="col-lg-4 col-xl-3">
-            <div class="block block-rounded" id="panier-caisse" x-data="{ pave: null, saisie: '' }">
+            <div class="block block-rounded" id="panier-caisse">
                 <div class="block-header block-header-default">
                     <h3 class="block-title">
                         <i class="fa fa-shopping-cart mr-2"></i> Panier
@@ -572,35 +574,36 @@
                     @endif
 
                 </div>
-
-                {{-- Pavé numérique de la quantité --}}
-                <div class="caisse-pave-fond" x-show="pave" x-cloak x-transition.opacity
-                    @click.self="pave = null" @keydown.escape.window="pave = null">
-                    <div class="caisse-pave-panneau" x-show="pave">
-                        <div class="d-flex justify-content-between align-items-start mb-2">
-                            <div class="min-w-0">
-                                <div class="text-muted font-size-sm">Quantité</div>
-                                <div class="font-w700 text-truncate" x-text="pave?.nom"></div>
-                            </div>
-                            <button type="button" class="btn btn-alt-secondary btn-carre flex-shrink-0" @click="pave = null" aria-label="Fermer">
-                                <i class="fa fa-times"></i>
-                            </button>
-                        </div>
-                        <div class="caisse-pave-affichage" x-text="saisie === '' ? '0' : saisie"></div>
-                        <x-pave-numerique :max="3" />
-                        <div class="d-flex gap-2 mt-3">
-                            <button type="button" class="btn btn-alt-secondary btn-lg flex-fill" @click="pave = null">Annuler</button>
-                            <button type="button" class="btn btn-primary btn-lg flex-fill"
-                                @click="$wire.definirQuantite(pave.id, parseInt(saisie || '0', 10)); pave = null">
-                                Valider
-                            </button>
-                        </div>
-                        <div class="text-muted font-size-sm text-center mt-2">0 retire l'article du panier.</div>
-                    </div>
-                </div>
             </div>
         </div>
 
+    </div>
+
+    {{-- Pavé numérique de la quantité. Placé hors du panier : le panier « collant » (position: sticky)
+         forme son propre plan d'affichage, et le pavé y passerait sous les tuiles et leurs badges. --}}
+    <div class="caisse-pave-fond" x-show="pave" x-cloak x-transition.opacity
+        @click.self="pave = null" @keydown.escape.window="pave = null">
+        <div class="caisse-pave-panneau" x-show="pave">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+                <div class="min-w-0">
+                    <div class="text-muted font-size-sm">Quantité</div>
+                    <div class="font-w700 text-truncate" x-text="pave?.nom"></div>
+                </div>
+                <button type="button" class="btn btn-alt-secondary btn-carre flex-shrink-0" @click="pave = null" aria-label="Fermer">
+                    <i class="fa fa-times"></i>
+                </button>
+            </div>
+            <div class="caisse-pave-affichage" x-text="saisie === '' ? '0' : saisie"></div>
+            <x-pave-numerique :max="3" />
+            <div class="d-flex gap-2 mt-3">
+                <button type="button" class="btn btn-alt-secondary btn-lg flex-fill" @click="pave = null">Annuler</button>
+                <button type="button" class="btn btn-primary btn-lg flex-fill"
+                    @click="$wire.definirQuantite(pave.id, parseInt(saisie || '0', 10)); pave = null">
+                    Valider
+                </button>
+            </div>
+            <div class="text-muted font-size-sm text-center mt-2">0 retire l'article du panier.</div>
+        </div>
     </div>
 
     {{-- Barre du panier en bas d'écran (téléphone / tablette) --}}

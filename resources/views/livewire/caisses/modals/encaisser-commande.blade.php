@@ -7,9 +7,9 @@
         /* Récapitulatif : défile seul si la commande est longue, le reste de la fenêtre reste visible. */
         .encaisser-recap { max-height: 38vh; overflow-y: auto; }
 
-        /* Boutons de billets : grille qui remplit la largeur, cibles de 48 px pour le doigt. */
-        .encaisser-billets { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: .5rem; }
-        .encaisser-billets .btn { min-height: 48px; font-weight: 600; touch-action: manipulation; user-select: none; }
+        /* Boutons de billets : grille compacte, cibles de 40 px (encore confortables au doigt). */
+        .encaisser-billets { display: grid; grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); gap: .35rem; }
+        .encaisser-billets .btn { min-height: 40px; padding: .25rem .5rem; font-size: .875rem; font-weight: 600; touch-action: manipulation; user-select: none; }
     </style>
     <div class="block block-rounded block-themed mb-0">
         <div class="block-header bg-primary">
