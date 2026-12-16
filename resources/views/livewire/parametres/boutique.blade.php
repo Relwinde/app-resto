@@ -133,6 +133,21 @@
                                 @error('regime_imposition') <div class="text-danger small">{{ $message }}</div> @enderror
                             </div>
                         </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="format_recu">Format de papier du reçu</label>
+                                <select wire:model="format_recu" class="form-control form-control-alt" id="format_recu">
+                                    @foreach (\App\Models\Boutique::FORMATS_RECU as $valeur => $libelle)
+                                        <option value="{{ $valeur }}">{{ $libelle }}</option>
+                                    @endforeach
+                                </select>
+                                <small class="form-text text-muted">
+                                    Ticket : imprimante thermique (la largeur du rouleau se règle aussi dans l'imprimante).
+                                    A5 / A4 : imprimante de bureau.
+                                </small>
+                                @error('format_recu') <div class="text-danger small">{{ $message }}</div> @enderror
+                            </div>
+                        </div>
                         <div class="col-12">
                             <div class="form-group">
                                 <label for="message_recu">Message en pied de reçu</label>

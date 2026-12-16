@@ -134,9 +134,59 @@
             }
             .shop-logo img { filter: grayscale(100%); }
         }
+
+        /* Format de papier (Paramètres > Reçu de caisse). Les styles ci-dessus sont ceux du ticket 80 mm. */
+
+        /* Ticket 58 mm : la largeur du rouleau est réglée dans l'imprimante, on resserre le texte. */
+        .format-58mm .receipt { width: 58mm; padding: 6mm 3mm; }
+        .format-58mm { font-size: 11px; }
+        .format-58mm .restaurant-name { font-size: 14px; }
+        .format-58mm .shop-logo img { max-height: 15mm; }
+        .format-58mm .shop-slogan,
+        .format-58mm .meta-row,
+        .format-58mm tbody td { font-size: 10px; }
+        .format-58mm .shop-info,
+        .format-58mm .receipt-subtitle,
+        .format-58mm thead th,
+        .format-58mm .receipt-footer { font-size: 9px; }
+        .format-58mm .status-badge,
+        .format-58mm tfoot td { font-size: 12px; }
+
+        /* A5 / A4 : imprimante de bureau, le reçu occupe la largeur de la feuille. */
+        .format-a5 .receipt { width: 128mm; padding: 10mm; }
+        .format-a4 .receipt { width: 180mm; padding: 12mm; }
+        .format-a5 { font-size: 13px; }
+        .format-a4 { font-size: 14px; }
+        .format-a5 .restaurant-name { font-size: 19px; }
+        .format-a4 .restaurant-name { font-size: 22px; }
+        .format-a5 .shop-logo img { max-height: 25mm; }
+        .format-a4 .shop-logo img { max-height: 30mm; }
+        .format-a5 .shop-slogan, .format-a5 .meta-row, .format-a5 tbody td { font-size: 13px; }
+        .format-a4 .shop-slogan, .format-a4 .meta-row, .format-a4 tbody td { font-size: 14px; }
+        .format-a5 .shop-info, .format-a5 .receipt-subtitle, .format-a5 thead th, .format-a5 .receipt-footer { font-size: 11px; }
+        .format-a4 .shop-info, .format-a4 .receipt-subtitle, .format-a4 thead th, .format-a4 .receipt-footer { font-size: 12px; }
+        .format-a5 .status-badge, .format-a5 tfoot td { font-size: 15px; }
+        .format-a4 .status-badge, .format-a4 tfoot td { font-size: 17px; }
+        .format-a5 tbody td, .format-a4 tbody td { padding: 5px 0; }
+        .format-a5 .divider, .format-a4 .divider { margin: 10px 0; }
+
+        /* À l'impression, le reçu remplit la largeur du papier (mêmes sélecteurs que ci-dessus pour l'emporter). */
+        @media print {
+            .format-58mm .receipt, .format-a5 .receipt, .format-a4 .receipt { width: 100%; }
+            .format-58mm .receipt { padding: 2mm 1mm; }
+            .format-a5 .receipt, .format-a4 .receipt { padding: 0; }
+        }
     </style>
+    @php
+        $format = $boutique->formatRecu();
+    @endphp
+    @if ($format === 'a5')
+        <style>@page { size: A5; margin: 10mm; }</style>
+    @elseif ($format === 'a4')
+        <style>@page { size: A4; margin: 15mm; }</style>
+    @endif
 </head>
-<body>
+<body class="format-{{ $format }}">
 <div class="receipt">
 
     @if ($boutique->logo_url)

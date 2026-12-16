@@ -5,6 +5,7 @@ namespace App\Livewire\Parametres;
 use App\Models\Boutique as BoutiqueModel;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 
@@ -23,6 +24,7 @@ class Boutique extends Component
     public string $rccm         = '';
     public string $regime_imposition = '';
     public string $message_recu = '';
+    public string $format_recu  = '80mm';
     public string $remise_max_pourcentage = '100';
     public string $taux_tva = '18';
 
@@ -39,6 +41,7 @@ class Boutique extends Component
         // « 100.00 » → « 100 »
         $this->remise_max_pourcentage = (string) (float) ($boutique->remise_max_pourcentage ?? 100);
         $this->taux_tva               = (string) (float) ($boutique->taux_tva ?? 18);
+        $this->format_recu            = $boutique->formatRecu();
     }
 
     public function save(): void
@@ -58,6 +61,7 @@ class Boutique extends Component
                 'rccm'         => ['nullable', 'string', 'max:100'],
                 'regime_imposition' => ['nullable', 'string', 'max:1000'],
                 'message_recu' => ['nullable', 'string', 'max:255'],
+                'format_recu'  => ['required', Rule::in(array_keys(BoutiqueModel::FORMATS_RECU))],
                 'remise_max_pourcentage' => ['required', 'numeric', 'min:0', 'max:100'],
                 'taux_tva'     => ['required', 'numeric', 'min:0', 'max:100'],
                 'logo'     => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:1024'],
@@ -69,6 +73,8 @@ class Boutique extends Component
                 'logo.image'   => 'Le logo doit être une image.',
                 'logo.mimes'   => 'Le logo doit être au format PNG, JPG ou WEBP.',
                 'logo.max'     => 'Le logo ne doit pas dépasser 1 Mo.',
+                'format_recu.required' => 'Choisissez un format de papier.',
+                'format_recu.in'       => 'Format de papier invalide.',
                 'remise_max_pourcentage.required' => 'La remise maximale est obligatoire (100 pour ne pas limiter).',
                 'remise_max_pourcentage.numeric'  => 'La remise maximale doit être un nombre.',
                 'remise_max_pourcentage.min'      => 'La remise maximale ne peut pas être négative.',

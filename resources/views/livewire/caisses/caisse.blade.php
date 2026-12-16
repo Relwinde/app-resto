@@ -306,7 +306,7 @@
 
                                                 @can('Voir Détail Commande')
                                                     <button type="button"
-                                                        onclick="window.open('{{ route('commandes.recu', $commande->id) }}', '_blank', 'width=420,height=640,toolbar=0,menubar=0,location=0,scrollbars=yes')"
+                                                        onclick="window.open('{{ route('commandes.recu', $commande->id) }}', '_blank', '{{ \App\Models\Boutique::current()->fenetreRecu() }},toolbar=0,menubar=0,location=0,scrollbars=yes')"
                                                         class="btn btn-sm btn-alt-secondary"
                                                         title="Imprimer le reçu">
                                                         <i class="fa fa-fw fa-print"></i>
