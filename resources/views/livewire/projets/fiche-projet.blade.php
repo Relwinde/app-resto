@@ -203,6 +203,8 @@
                                         @endforelse
                                     </tbody>
                                     <tfoot>
+                                        {{-- Sans TVA facturée (taux à 0) : un seul total, comme sur la facture imprimée. --}}
+                                        @if ($facture->avecTva())
                                         <tr>
                                             <td colspan="3" class="text-right">Total HT</td>
                                             <td class="text-right font-w600">{{ $fcfa($facture->total_ht) }}</td>
@@ -213,8 +215,9 @@
                                             <td class="text-right">{{ $fcfa($facture->montant_tva) }}</td>
                                             @if ($brouillon && $peutFacturer) <td></td> @endif
                                         </tr>
+                                        @endif
                                         <tr class="bg-body-light">
-                                            <td colspan="3" class="text-right font-w700">Total TTC</td>
+                                            <td colspan="3" class="text-right font-w700">{{ $facture->avecTva() ? 'Total TTC' : 'Total' }}</td>
                                             <td class="text-right font-w700 font-size-h5">{{ $fcfa($facture->total_ttc) }}</td>
                                             @if ($brouillon && $peutFacturer) <td></td> @endif
                                         </tr>
@@ -237,7 +240,7 @@
                                         </div>
                                         <div class="col-sm-2 mb-2">
                                             <label class="sr-only" for="lignePrix">Prix unitaire</label>
-                                            <input wire:model="lignePrix" id="lignePrix" type="number" min="0" step="1" class="form-control form-control-sm form-control-alt" placeholder="P.U. HT">
+                                            <input wire:model="lignePrix" id="lignePrix" type="number" min="0" step="1" class="form-control form-control-sm form-control-alt" placeholder="{{ $facture->avecTva() ? 'P.U. HT' : 'P.U.' }}">
                                             @error('lignePrix') <div class="text-danger small">{{ $message }}</div> @enderror
                                         </div>
                                         <div class="col-sm-2 mb-2">

@@ -90,6 +90,9 @@ class Facture extends Model
     public function estPayee(): bool     { return $this->statut === 'payee'; }
     public function estAnnulee(): bool   { return $this->statut === 'annulee'; }
 
+    /** TVA facturée (taux > 0) ; sinon la facture n'affiche ni HT, ni TVA, ni TTC, seulement un total. */
+    public function avecTva(): bool      { return (float) $this->taux_tva > 0; }
+
     /** Numéro affiché : celui de la facture, ou « Brouillon » tant qu'elle n'est pas émise. */
     public function libelle(): string
     {

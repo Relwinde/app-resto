@@ -164,8 +164,8 @@
                 <th style="width: 6%;">N°</th>
                 <th>Désignation</th>
                 <th class="n" style="width: 10%;">Qté</th>
-                <th class="n" style="width: 18%;">P.U. HT (FCFA)</th>
-                <th class="n" style="width: 20%;">Montant HT (FCFA)</th>
+                <th class="n" style="width: 18%;">P.U.{{ $facture->avecTva() ? ' HT' : '' }} (FCFA)</th>
+                <th class="n" style="width: 20%;">Montant{{ $facture->avecTva() ? ' HT' : '' }} (FCFA)</th>
             </tr>
         </thead>
         <tbody>
@@ -181,23 +181,26 @@
         </tbody>
     </table>
 
+    {{-- Sans TVA facturée (taux à 0) : un seul total, sans HT / TVA / TTC. --}}
     <table class="totaux">
-        <tr>
-            <td>Total HT</td>
-            <td>{{ $fcfa($facture->total_ht) }} FCFA</td>
-        </tr>
-        <tr>
-            <td>TVA ({{ $qte($facture->taux_tva) }} %)</td>
-            <td>{{ $fcfa($facture->montant_tva) }} FCFA</td>
-        </tr>
+        @if ($facture->avecTva())
+            <tr>
+                <td>Total HT</td>
+                <td>{{ $fcfa($facture->total_ht) }} FCFA</td>
+            </tr>
+            <tr>
+                <td>TVA ({{ $qte($facture->taux_tva) }} %)</td>
+                <td>{{ $fcfa($facture->montant_tva) }} FCFA</td>
+            </tr>
+        @endif
         <tr class="ttc">
-            <td>Total TTC</td>
+            <td>{{ $facture->avecTva() ? 'Total TTC' : 'Total' }}</td>
             <td>{{ $fcfa($facture->total_ttc) }} FCFA</td>
         </tr>
     </table>
 
     <div class="lettres">
-        Arrêtée la présente facture à la somme de <strong>{{ \App\Support\MontantEnLettres::fcfa((float) $facture->total_ttc) }}</strong> toutes taxes comprises.
+        Arrêtée la présente facture à la somme de <strong>{{ \App\Support\MontantEnLettres::fcfa((float) $facture->total_ttc) }}</strong>{{ $facture->avecTva() ? ' toutes taxes comprises' : '' }}.
     </div>
 
     @if ($facture->note)
