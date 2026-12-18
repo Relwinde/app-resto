@@ -2,8 +2,11 @@
 
 namespace App\Support\Recherche;
 
+use App\Livewire\Caisses\Depenses;
 use App\Livewire\Commandes\Commandes;
+use App\Models\Approvisionnement;
 use App\Models\Commande;
+use App\Models\Depense;
 use App\Models\Employe;
 use App\Models\Facture;
 use App\Models\Fournisseur;
@@ -45,6 +48,8 @@ final class RechercheGlobale
             ['Pages', 'fa fa-compass', self::pages($terme, $peut)],
             ['Produits', 'fa fa-box', $peut('Voir Produits') ? self::produits($like) : []],
             ['Commandes', 'fa fa-receipt', $peut('Voir Commandes') ? self::commandes($like, $peut('Voir Détail Commande')) : []],
+            ['Approvisionnements', 'fa fa-truck', $peut('Voir Approvisionnements') ? self::approvisionnements($like) : []],
+            ['Dépenses', 'fa fa-file-invoice-dollar', $peut('Voir Dépenses') ? self::depenses($like) : []],
             ['Factures', 'fa fa-file-invoice-dollar', $peut('Facturer Projet') ? self::factures($like) : []],
             ['Projets', 'fa fa-briefcase', $peut('Initier Projet', 'Facturer Projet') ? self::projets($like) : []],
             ['Employés', 'fa fa-id-badge', $peut('Voir Personnel') ? self::employes($like) : []],
@@ -139,6 +144,49 @@ final class RechercheGlobale
             ] + ($detail
                 ? ['modal' => ['component' => 'commandes.modals.show-commande', 'arguments' => ['commande' => $c->id]]]
                 : ['url' => route('commandes', ['recherche' => $c->numero])]))
+            ->all();
+    }
+
+    /** Par numéro, note, fournisseur ou produit reçu (comme la recherche de la liste) ; ouvre la fenêtre de détail. */
+    private static function approvisionnements(string $like): array
+    {
+        return Approvisionnement::query()
+            ->with('fournisseur:id,name')
+            ->where(fn (Builder $q) => $q->where('numero', 'like', $like)
+                ->orWhere('note', 'like', $like)
+                ->orWhereHas('fournisseur', fn (Builder $f) => $f->where('name', 'like', $like))
+                ->orWhereHas('lignes.product', fn (Builder $p) => $p->where('name', 'like', $like)))
+            ->latest('id')
+            ->limit(self::PAR_GROUPE)
+            ->get(['id', 'numero', 'fournisseur_id', 'montant_total', 'created_at'])
+            ->map(fn (Approvisionnement $a) => [
+                'titre'  => $a->numero,
+                'detail' => self::joindre([$a->fournisseur?->name, self::fcfa($a->montant_total), $a->created_at?->format('d/m/Y')]),
+                'modal'  => ['component' => 'approvisionnements.modals.show-approvisionnement', 'arguments' => ['approvisionnement' => $a->id]],
+            ])
+            ->all();
+    }
+
+    /** Bons de caisse par motif, bénéficiaire ou référence ; ouvre la liste des dépenses filtrée sur le motif. */
+    private static function depenses(string $like): array
+    {
+        return Depense::query()
+            ->where(fn (Builder $q) => $q->where('motif', 'like', $like)
+                ->orWhere('beneficiaire', 'like', $like)
+                ->orWhere('reference', 'like', $like))
+            ->latest('id')
+            ->limit(self::PAR_GROUPE)
+            ->get(['id', 'motif', 'beneficiaire', 'montant', 'statut', 'created_at'])
+            ->map(fn (Depense $d) => [
+                'titre'  => $d->motif,
+                'detail' => self::joindre([
+                    Depenses::STATUTS[$d->statut] ?? $d->statut,
+                    self::fcfa($d->montant),
+                    $d->beneficiaire,
+                    $d->created_at?->format('d/m/Y'),
+                ]),
+                'url'    => route('caisse.depenses', ['recherche' => $d->motif]),
+            ])
             ->all();
     }
 
