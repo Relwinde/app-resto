@@ -57,6 +57,40 @@
                         </div>
                     </div>
 
+                    {{-- Paiement : déjà réglé et reste dû ; l'échéance n'a de sens que s'il reste quelque chose à payer. --}}
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label>Paiement</label>
+                                <p class="form-control-plaintext">
+                                    @php([$libelleStatut, $couleurStatut] = \App\Models\Approvisionnement::STATUTS_PAIEMENT[$approvisionnement->statut_paiement])
+                                    <span class="badge badge-{{ $couleurStatut }}">{{ $libelleStatut }}</span>
+                                    <span class="text-muted ml-1">
+                                        réglé {{ number_format($approvisionnement->montant_paye, 0, ',', ' ') }} FCFA
+                                        @if ($approvisionnement->reste_a_payer > 0)
+                                            · reste {{ number_format($approvisionnement->reste_a_payer, 0, ',', ' ') }} FCFA
+                                        @endif
+                                    </span>
+                                </p>
+                            </div>
+                        </div>
+                        @if ($approvisionnement->reste_a_payer > 0 || $date_echeance)
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label for="date_echeance">Échéance</label>
+                                    <input wire:model="date_echeance" type="date" class="form-control form-control-alt @error('date_echeance') is-invalid @enderror" id="date_echeance">
+                                    @error('date_echeance')
+                                        <div class="invalid-feedback d-block">{{ $message }}</div>
+                                    @enderror
+                                </div>
+                            </div>
+                        @endif
+                    </div>
+
+                    @error('lignes')
+                        <div class="alert alert-danger py-2">{{ $message }}</div>
+                    @enderror
+
                     <div class="table-responsive mb-2">
                         <table class="table table-bordered table-vcenter">
                             <thead>
@@ -80,7 +114,8 @@
                                             @enderror
                                         </td>
                                         <td>
-                                            <input wire:model.live="lignes.{{ $index }}.prix_achat" type="number" step="0.01" min="0.01"
+                                            {{-- Francs entiers : le franc CFA n'a pas de centimes. --}}
+                                            <input wire:model.live="lignes.{{ $index }}.prix_achat" type="number" step="1" min="1"
                                                 class="form-control form-control-sm">
                                             @error("lignes.$index.prix_achat")
                                                 <div class="text-danger small">{{ $message }}</div>

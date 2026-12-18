@@ -63,6 +63,58 @@
                     </table>
                 </div>
 
+                {{-- Paiement : règlements (comptant, acompte, règlements d'un crédit) et reste dû. --}}
+                @php([$libellePaiement, $couleurPaiement] = \App\Models\Approvisionnement::STATUTS_PAIEMENT[$approvisionnement->statut_paiement])
+                <div class="d-flex flex-wrap align-items-center justify-content-between mb-2">
+                    <p class="font-w600 mb-0">
+                        Paiement <span class="badge badge-{{ $couleurPaiement }} ml-1">{{ $libellePaiement }}</span>
+                        @if ($approvisionnement->reste_a_payer > 0)
+                            <span class="font-w400 text-muted ml-1">
+                                reste {{ number_format($approvisionnement->reste_a_payer, 0, ',', ' ') }} FCFA
+                                @if ($approvisionnement->date_echeance)
+                                    · échéance <span class="{{ $approvisionnement->en_retard ? 'text-danger font-w600' : '' }}">{{ $approvisionnement->date_echeance->format('d/m/Y') }}</span>
+                                @endif
+                            </span>
+                        @endif
+                    </p>
+                    @can('Régler Approvisionnement')
+                        @if ($approvisionnement->reste_a_payer > 0)
+                            <button type="button" class="btn btn-sm btn-success"
+                                wire:click="$dispatch('openModal', { component: 'approvisionnements.modals.regler-approvisionnement', arguments: { approvisionnement: {{ $approvisionnement->id }} } })">
+                                <i class="fa fa-hand-holding-usd mr-1"></i> Régler
+                            </button>
+                        @endif
+                    @endcan
+                </div>
+                <div class="table-responsive mb-4">
+                    <table class="table table-sm table-vcenter font-size-sm">
+                        <thead class="thead-light">
+                            <tr>
+                                <th>Date</th>
+                                <th>Mode</th>
+                                <th>Caisse / référence</th>
+                                <th>Par</th>
+                                <th class="text-right">Montant</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse ($approvisionnement->reglements as $reglement)
+                                <tr>
+                                    <td>{{ $reglement->paye_le->format('d/m/Y') }}</td>
+                                    <td>{{ \App\Models\ReglementApprovisionnement::MODES[$reglement->mode_paiement] ?? $reglement->mode_paiement }}</td>
+                                    <td>{{ $reglement->caisse?->nom ?? $reglement->reference ?? '—' }}</td>
+                                    <td>{{ $reglement->user?->name ?? '—' }}</td>
+                                    <td class="text-right">{{ number_format($reglement->montant, 0, ',', ' ') }} FCFA</td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="5" class="text-center text-muted">Aucun règlement : approvisionnement à crédit.</td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+
                 <div class="row mb-4">
                     <div class="col-12">
                         <p class="font-w600 mb-1">Note</p>

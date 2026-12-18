@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Livewire\Concerns\Exportable;
+use App\Models\Approvisionnement;
 use App\Models\Caisse;
 use App\Models\Commande;
 use App\Models\CommandeProduit;
@@ -64,6 +65,7 @@ class Dashboard extends Component
         'pertes'              => ['Pertes', 'Voir Pertes', 3],
         'produits-epuises'    => ['Produits épuisés', 'Voir Produits', 12],
         'personnel'           => ['Personnel', 'Voir Personnel', 4],
+        'dettes-fournisseurs' => ['Dettes fournisseurs', 'Voir Approvisionnements', 4],
     ];
 
     /** Largeurs permises (colonnes sur 12) et leur libellé. */
@@ -104,6 +106,7 @@ class Dashboard extends Component
             'produitsEpuises'    => $stock['epuises'] ?? null,
             'produitsStockBas'   => $stock['bas'] ?? null,
             'personnel'          => $affichee('personnel') ? $this->personnel() : null,
+            'dettesFournisseurs' => $affichee('dettes-fournisseurs') ? $this->dettesFournisseurs() : null,
         ];
 
         $sousTitre = $this->periode === 'jour'
@@ -238,6 +241,18 @@ class Dashboard extends Component
                     ['Paies validées à payer', $pe['aPayer']['nb'], $pe['aPayer']['total']],
                 ],
                 'Personnel (à l\'instant)',
+            );
+        }
+
+        if ($autorise('dettes-fournisseurs')) {
+            $df = $this->dettesFournisseurs();
+            $tableaux[] = new Tableau(
+                ['Dettes fournisseurs' => 'texte', 'Nombre' => 'nombre', 'Montant' => 'montant'],
+                [
+                    ['Reste à payer', $df['nb'], $df['total']],
+                    ['Dont échéance dépassée', $df['retard']['nb'], $df['retard']['total']],
+                ],
+                'Dettes fournisseurs (à l\'instant)',
             );
         }
 
@@ -607,6 +622,31 @@ class Dashboard extends Component
             ->first();
 
         return ['nb' => (int) $ligne->nb, 'total' => (float) $ligne->total];
+    }
+
+    /** Dettes fournisseurs à l'instant : reste dû des approvisionnements, dont en retard, et prochaines échéances. */
+    private function dettesFournisseurs(): array
+    {
+        $agreger = fn ($requete) => $requete
+            ->toBase()
+            ->selectRaw('COUNT(*) as nb, COALESCE(SUM(montant_total - montant_paye), 0) as total')
+            ->first();
+
+        $tout   = $agreger(Approvisionnement::query()->avecReste());
+        $retard = $agreger(Approvisionnement::query()->echeanceDepassee());
+
+        return [
+            'nb'         => (int) $tout->nb,
+            'total'      => (float) $tout->total,
+            'retard'     => ['nb' => (int) $retard->nb, 'total' => (float) $retard->total],
+            'prochaines' => Approvisionnement::query()
+                ->avecReste()
+                ->whereNotNull('date_echeance')
+                ->with('fournisseur:id,name')
+                ->orderBy('date_echeance')
+                ->limit(3)
+                ->get(['id', 'numero', 'fournisseur_id', 'montant_total', 'montant_paye', 'date_echeance']),
+        ];
     }
 
     /** Personnel à l'instant : présents aujourd'hui, congés à traiter, paies validées à payer. */

@@ -2,7 +2,9 @@
 
 namespace App\Livewire\Notifications;
 
+use App\Services\Notifications\Alertes;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
@@ -20,6 +22,12 @@ class Cloche extends Component
     public function mount(): void
     {
         $this->vuJusqua = now()->toDateTimeString();
+
+        // Échéances fournisseurs : vérifiées une fois par jour, au premier affichage de la cloche,
+        // pour que les alertes partent même si la tâche planifiée (cron) n'est pas configurée.
+        if (Cache::add('echeances-approvisionnements-'.today()->toDateString(), true, now()->endOfDay())) {
+            Alertes::echeancesApprovisionnements();
+        }
     }
 
     public function verifier(): void

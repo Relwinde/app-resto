@@ -6,6 +6,7 @@ use App\Livewire\Concerns\Exportable;
 use App\Models\Approvisionnement;
 use App\Models\Caisse;
 use App\Models\StockMovement;
+use App\Services\Approvisionnements\Reglements;
 use App\Support\Export\Export;
 use App\Support\Export\Tableau;
 use Illuminate\Database\Eloquent\Builder;
@@ -13,6 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Component;
 use Livewire\Attributes\On;
+use Livewire\Attributes\Url;
 use Livewire\WithPagination;
 
 class Approvisionnements extends Component
@@ -20,9 +22,26 @@ class Approvisionnements extends Component
     use Exportable;
     use WithPagination;
 
+    /** Filtres du paiement : '' tous, sinon clé de cette liste. */
+    public const FILTRES_PAIEMENT = [
+        'a_payer'   => 'À payer',
+        'en_retard' => 'En retard',
+        'payes'     => 'Payés',
+    ];
+
+    /** Dans l'URL (?recherche=) : la recherche globale et la liste des fournisseurs ouvrent la liste filtrée. */
+    #[Url(as: 'recherche', except: '')]
     public string $search = '';
 
+    #[Url(except: '')]
+    public string $paiement = '';
+
     public function updatingSearch(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatingPaiement(): void
     {
         $this->resetPage();
     }
@@ -32,7 +51,7 @@ class Approvisionnements extends Component
         $this->search = '';
     }
 
-    public function delete(int $id): void
+    public function delete(int $id, Reglements $reglements): void
     {
         Gate::authorize('Supprimer Approvisionnement');
 
@@ -41,17 +60,9 @@ class Approvisionnements extends Component
             return;
         }
 
-        DB::transaction(function () use ($appro) {
-            if ($appro->caisse_id && (float) $appro->montant_total > 0) {
-                $caisse = Caisse::find($appro->caisse_id);
-                if ($caisse) {
-                    $caisse->rembourser(
-                        (float) $appro->montant_total,
-                        "Remboursement suite à suppression de l'approvisionnement {$appro->numero}",
-                        $appro->id
-                    );
-                }
-            }
+        DB::transaction(function () use ($appro, $reglements) {
+            // Chaque paiement fait depuis une caisse y est remboursé ; les règlements hors caisse sont simplement annulés.
+            $reglements->annulerTout($appro);
 
             $appro->delete(); // cascade sur les lignes stock_movements
         });
@@ -62,6 +73,7 @@ class Approvisionnements extends Component
     #[On('approvisionnement-created')]
     #[On('approvisionnement-updated')]
     #[On('approvisionnement-deleted')]
+    #[On('approvisionnement-regle')]
     public function render()
     {
         Gate::authorize('Voir Approvisionnements');
@@ -92,8 +104,12 @@ class Approvisionnements extends Component
     {
         return Approvisionnement::query()
             ->when($this->search, fn ($query) => $query->where(fn ($q) => $q
-                ->whereHas('fournisseur', fn ($f) => $f->where('name', 'like', "%{$this->search}%"))
+                ->where('numero', 'like', "%{$this->search}%")
+                ->orWhereHas('fournisseur', fn ($f) => $f->where('name', 'like', "%{$this->search}%"))
                 ->orWhereHas('lignes.product', fn ($p) => $p->where('name', 'like', "%{$this->search}%"))))
+            ->when($this->paiement === 'a_payer', fn ($q) => $q->avecReste())
+            ->when($this->paiement === 'en_retard', fn ($q) => $q->echeanceDepassee())
+            ->when($this->paiement === 'payes', fn ($q) => $q->whereColumn('montant_paye', '>=', 'montant_total'))
             ->orderBy('created_at', 'desc')
             ->orderBy('id', 'desc');
     }
@@ -118,6 +134,9 @@ class Approvisionnements extends Component
                 $l->numero_lot,
                 $l->date_peremption,
                 $a->caisse?->nom,
+                Approvisionnement::STATUTS_PAIEMENT[$a->statut_paiement][0],
+                $a->reste_a_payer,
+                $a->date_echeance,
             ]));
 
         return new Export('Approvisionnements', [
@@ -133,7 +152,11 @@ class Approvisionnements extends Component
                 'Lot'          => 'texte',
                 'Péremption'   => 'date',
                 'Payé par'     => 'texte',
+                'Paiement'     => 'texte',
+                // Reste dû de l'approvisionnement, répété sur chacune de ses lignes.
+                'Reste à payer' => 'montant',
+                'Échéance'     => 'date',
             ], $lignes, sommer: ['Montant']),
-        ], Export::filtres(['Recherche' => $this->search]));
+        ], Export::filtres(['Recherche' => $this->search, 'Paiement' => self::FILTRES_PAIEMENT[$this->paiement] ?? '']));
     }
 }

@@ -13,6 +13,9 @@ class Kernel extends ConsoleKernel
     protected function schedule(Schedule $schedule): void
     {
         // $schedule->command('inspire')->hourly();
+
+        // Échéances des approvisionnements à crédit (aussi vérifiées à la première ouverture de la cloche du jour).
+        $schedule->command('approvisionnements:echeances')->dailyAt('07:00');
     }
 
     /**

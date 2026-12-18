@@ -19,7 +19,7 @@ class EditRole extends ModalComponent
             'Produits'           => ['Voir Produits', 'Créer Produit', 'Modifier Produit', 'Supprimer Produit'],
             'Catégories'         => ['Voir Catégories', 'Créer Catégorie', 'Modifier Catégorie', 'Supprimer Catégorie'],
             'Fournisseurs'       => ['Voir Fournisseurs', 'Créer Fournisseur', 'Modifier Fournisseur', 'Supprimer Fournisseur'],
-            'Approvisionnements' => ['Voir Approvisionnements', 'Créer Approvisionnement', 'Modifier Approvisionnement', 'Supprimer Approvisionnement'],
+            'Approvisionnements' => ['Voir Approvisionnements', 'Créer Approvisionnement', 'Modifier Approvisionnement', 'Supprimer Approvisionnement', 'Régler Approvisionnement'],
             'Pertes'             => ['Voir Pertes', 'Créer Perte', 'Modifier Perte', 'Supprimer Perte'],
             'Caisse'             => ['Voir Caisse', 'Ouvrir Session Caisse', 'Fermer Session Caisse', 'Enregistrer Commande', 'Encaisser Commande', 'Appliquer Remise', 'Voir Sessions Caisse', 'Voir Activité Caisse', 'Changer Statut Commande', 'Enregistrer Dépôt'],
             'Commandes'          => ['Voir Commandes', 'Voir Détail Commande', 'Annuler Commande'],

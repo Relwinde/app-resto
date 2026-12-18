@@ -16,4 +16,9 @@ class Fournisseur extends Model
     {
         return $this->hasMany(StockMovement::class);
     }
+
+    public function approvisionnements(): HasMany
+    {
+        return $this->hasMany(Approvisionnement::class);
+    }
 }

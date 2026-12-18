@@ -151,14 +151,61 @@ class Alertes
 
     public static function approvisionnementEnregistre(Approvisionnement $appro): void
     {
-        $fournisseur = $appro->fournisseur?->nom;
+        $fournisseur = $appro->fournisseur?->name;
+        $credit      = $appro->reste_a_payer > 0
+            ? ', à crédit (reste '.self::fcfa($appro->reste_a_payer).($appro->date_echeance ? ', échéance le '.$appro->date_echeance->format('d/m/Y') : '').')'
+            : '';
 
         self::envoyer(['Voir Approvisionnements'], [], new AlerteApp(
             'approvisionnement.enregistre', 'stock',
             'Approvisionnement reçu',
-            self::auteur().' a enregistré '.$appro->numero.($fournisseur ? ' ('.$fournisseur.')' : '').' pour '.self::fcfa($appro->montant_total).'.',
+            self::auteur().' a enregistré '.$appro->numero.($fournisseur ? ' ('.$fournisseur.')' : '').' pour '.self::fcfa($appro->montant_total).$credit.'.',
             route('approvisionnements', absolute: false), 'Voir Approvisionnements', 'success',
         ));
+    }
+
+    /**
+     * Échéances des approvisionnements à crédit : une alerte quand l'échéance approche (3 jours),
+     * une autre quand elle est dépassée — une seule fois par étape (colonne alerte_echeance).
+     * Appelée chaque jour (commande planifiée et première ouverture de la cloche du jour).
+     */
+    public static function echeancesApprovisionnements(): void
+    {
+        rescue(function () {
+            $aujourdhui = today();
+
+            $appros = Approvisionnement::query()
+                ->avecReste()
+                ->whereNotNull('date_echeance')
+                ->whereDate('date_echeance', '<=', $aujourdhui->copy()->addDays(Approvisionnement::JOURS_ALERTE_ECHEANCE))
+                ->where(fn ($q) => $q->whereNull('alerte_echeance')->orWhere('alerte_echeance', '!=', 'depassee'))
+                ->with('fournisseur:id,name')
+                ->get();
+
+            foreach ($appros as $appro) {
+                $depassee = $appro->date_echeance->lt($aujourdhui);
+                $etape    = $depassee ? 'depassee' : 'proche';
+
+                if ($appro->alerte_echeance === $etape) {
+                    continue; // déjà signalé à cette étape
+                }
+
+                Approvisionnement::whereKey($appro->id)->update(['alerte_echeance' => $etape]);
+
+                $quiQuoi = $appro->numero.($appro->fournisseur ? ' ('.$appro->fournisseur->name.')' : '')
+                    .' : reste '.self::fcfa($appro->reste_a_payer);
+
+                self::envoyer(['Régler Approvisionnement'], [], new AlerteApp(
+                    'approvisionnement.echeance', 'stock',
+                    $depassee ? 'Échéance fournisseur dépassée' : 'Échéance fournisseur proche',
+                    $quiQuoi.($depassee
+                        ? ', échéance dépassée depuis le '.$appro->date_echeance->format('d/m/Y').'.'
+                        : ', à payer avant le '.$appro->date_echeance->format('d/m/Y').'.'),
+                    route('approvisionnements', ['paiement' => $depassee ? 'en_retard' : 'a_payer'], absolute: false),
+                    'Voir Approvisionnements', $depassee ? 'danger' : 'warning',
+                ), sansAuteur: false);
+            }
+        }, report: true);
     }
 
     public static function perteDeclaree(Perte $perte, string $motif): void

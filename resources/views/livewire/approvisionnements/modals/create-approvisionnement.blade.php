@@ -24,7 +24,7 @@
                     <div class="row">
                         <div class="col-md-6">
                             <div class="form-group">
-                                <label for="fournisseur_id">Fournisseur</label>
+                                <label for="fournisseur_id">Fournisseur @if ($paiement === 'credit') <span class="text-danger">*</span> @endif</label>
                                 <div class="input-group">
                                     <select wire:model="fournisseur_id" class="form-control form-control-alt" id="fournisseur_id">
                                         <option value="">-- Aucun fournisseur --</option>
@@ -48,25 +48,63 @@
                         </div>
                         <div class="col-md-6">
                             <div class="form-group">
-                                <label for="caisse_id">
-                                    <i class="fa fa-cash-register mr-1"></i>
-                                    Caisse débitée <span class="text-danger">*</span>
-                                </label>
-                                <select wire:model.live="caisse_id" class="form-control form-control-alt @error('caisse_id') is-invalid @enderror" id="caisse_id">
-                                    <option value="">-- Sélectionner une caisse --</option>
-                                    @foreach ($caisses as $caisse)
-                                        <option value="{{ $caisse->id }}">
-                                            {{ $caisse->nom }}
-                                            ({{ number_format($caisse->solde_actuel, 0, ',', ' ') }} FCFA)
-                                        </option>
-                                    @endforeach
-                                </select>
-                                @error('caisse_id')
-                                    <div class="invalid-feedback d-block">{{ $message }}</div>
-                                @enderror
+                                <label class="d-block">Paiement <span class="text-danger">*</span></label>
+                                <div class="btn-group btn-group-toggle w-100" role="group" aria-label="Mode de paiement">
+                                    <button type="button" wire:click="$set('paiement', 'comptant')"
+                                        class="btn {{ $paiement === 'comptant' ? 'btn-primary' : 'btn-alt-secondary' }}"
+                                        @disabled(! $sessionOuverte)
+                                        @if (! $sessionOuverte) title="Aucune session de caisse ouverte" @endif>
+                                        <i class="fa fa-money-bill-wave mr-1"></i> Comptant
+                                    </button>
+                                    <button type="button" wire:click="$set('paiement', 'credit')"
+                                        class="btn {{ $paiement === 'credit' ? 'btn-primary' : 'btn-alt-secondary' }}">
+                                        <i class="fa fa-hourglass-half mr-1"></i> À crédit
+                                    </button>
+                                </div>
+                                @if (! $sessionOuverte)
+                                    <div class="text-muted small mt-1">Aucune session de caisse ouverte : seul l'enregistrement à crédit sans acompte est possible.</div>
+                                @endif
                             </div>
                         </div>
                     </div>
+
+                    @if ($paiement === 'credit')
+                        {{-- À crédit : échéance et acompte facultatifs ; le reste se règle depuis la liste des approvisionnements. --}}
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label for="date_echeance">Échéance <small class="text-muted">(facultatif)</small></label>
+                                    <input wire:model="date_echeance" type="date" min="{{ today()->toDateString() }}"
+                                        class="form-control form-control-alt @error('date_echeance') is-invalid @enderror" id="date_echeance">
+                                    @error('date_echeance')
+                                        <div class="invalid-feedback d-block">{{ $message }}</div>
+                                    @enderror
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label for="acompte">Acompte <small class="text-muted">(facultatif)</small></label>
+                                    <input wire:model.live.debounce.400ms="acompte" type="number" min="0" step="1"
+                                        class="form-control form-control-alt @error('acompte') is-invalid @enderror" id="acompte"
+                                        placeholder="0" @disabled(! $sessionOuverte)>
+                                    @error('acompte')
+                                        <div class="invalid-feedback d-block">{{ $message }}</div>
+                                    @enderror
+                                </div>
+                            </div>
+                            @if ($this->montantPayeMaintenant > 0)
+                                <div class="col-md-4">
+                                    @include('livewire.approvisionnements.modals.partials.choix-caisse', ['libelle' => "Caisse de l'acompte"])
+                                </div>
+                            @endif
+                        </div>
+                    @else
+                        <div class="row">
+                            <div class="col-md-6">
+                                @include('livewire.approvisionnements.modals.partials.choix-caisse', ['libelle' => 'Caisse débitée'])
+                            </div>
+                        </div>
+                    @endif
 
                     @error('lignes')
                         <div class="text-danger small mb-2">{{ $message }}</div>
@@ -106,8 +144,9 @@
                                             @enderror
                                         </td>
                                         <td>
-                                            <input wire:model.live="lignes.{{ $index }}.prix_achat" type="number" step="0.01" min="0.01"
-                                                class="form-control form-control-sm" placeholder="0.00">
+                                            {{-- Francs entiers : le franc CFA n'a pas de centimes. --}}
+                                            <input wire:model.live="lignes.{{ $index }}.prix_achat" type="number" step="1" min="1"
+                                                class="form-control form-control-sm" placeholder="0">
                                             @error("lignes.$index.prix_achat")
                                                 <div class="text-danger small">{{ $message }}</div>
                                             @enderror
@@ -144,11 +183,26 @@
                         </div>
                         <div class="col-md-6">
                             @if ($this->montantTotal > 0)
-                                <div class="alert alert-warning w-100 py-2 mb-0">
-                                    <i class="fa fa-exclamation-triangle mr-1"></i>
-                                    Montant total à déduire :
-                                    <strong>{{ number_format($this->montantTotal, 0, ',', ' ') }} FCFA</strong>
-                                </div>
+                                {{-- Bloc @php…@endphp : un @php(...) en ligne serait avalé jusqu'au @endphp suivant de la vue. --}}
+                                @php
+                                    $fcfa = fn ($v) => number_format($v, 0, ',', ' ').' FCFA';
+                                @endphp
+                                @if ($paiement === 'comptant')
+                                    <div class="alert alert-warning w-100 py-2 mb-0">
+                                        <i class="fa fa-exclamation-triangle mr-1"></i>
+                                        Montant total à déduire :
+                                        <strong>{{ $fcfa($this->montantTotal) }}</strong>
+                                    </div>
+                                @else
+                                    <div class="alert alert-info w-100 py-2 mb-0">
+                                        Total <strong>{{ $fcfa($this->montantTotal) }}</strong>
+                                        @if ($this->montantPayeMaintenant > 0)
+                                            · acompte déduit de la caisse <strong>{{ $fcfa($this->montantPayeMaintenant) }}</strong>
+                                        @endif
+                                        <br>Reste dû au fournisseur :
+                                        <strong>{{ $fcfa(max(0, $this->montantTotal - $this->montantPayeMaintenant)) }}</strong>
+                                    </div>
+                                @endif
                             @endif
                         </div>
                     </div>

@@ -22,6 +22,7 @@ class PermissionSeeder extends Seeder
             'Voir Fournisseurs', 'Créer Fournisseur', 'Modifier Fournisseur', 'Supprimer Fournisseur',
             // Approvisionnements
             'Voir Approvisionnements', 'Créer Approvisionnement', 'Modifier Approvisionnement', 'Supprimer Approvisionnement',
+            'Régler Approvisionnement',
             // Pertes
             'Voir Pertes', 'Créer Perte', 'Modifier Perte', 'Supprimer Perte',
             // Caisse
