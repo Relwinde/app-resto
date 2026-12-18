@@ -11,6 +11,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Component;
 use Livewire\Attributes\On;
+use Livewire\Attributes\Url;
 use Livewire\WithPagination;
 
 class Produits extends Component
@@ -18,6 +19,8 @@ class Produits extends Component
     use Exportable;
     use WithPagination;
 
+    /** Dans l'URL (?recherche=) : la recherche globale du header ouvre la liste filtrée. */
+    #[Url(as: 'recherche', except: '')]
     public string $search = '';
 
     /** Produits cochés pour l'impression des étiquettes : conservés d'une page et d'une recherche à l'autre. */

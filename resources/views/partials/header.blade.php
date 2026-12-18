@@ -27,18 +27,11 @@
         </button>
         <!-- END Open Search Section -->
 
-        <!-- Search Form (visible on larger screens) -->
-        <form class="d-none d-md-inline-block" action="#" method="GET">
-            <div class="input-group input-group-sm">
-                <input type="text" class="form-control form-control-alt" placeholder="Recherche.." name="search">
-                <div class="input-group-append">
-                    <span class="input-group-text bg-body border-0">
-                        <i class="fa fa-fw fa-search"></i>
-                    </span>
-                </div>
-            </div>
-        </form>
-        <!-- END Search Form -->
+        <!-- Recherche globale (grands écrans) : pages et enregistrements, Ctrl+K ou « / » -->
+        <div class="d-none d-md-inline-block" style="width: 280px;">
+            <livewire:recherche-globale />
+        </div>
+        <!-- END Recherche globale -->
         @endif
     </div>
     <!-- END Left Section -->
@@ -84,20 +77,14 @@
 <!-- END Header Content -->
 
 <!-- Header Search -->
+@unless ($modeCaisse ?? false)
 <div id="page-header-search" class="overlay-header bg-white">
     <div class="content-header">
-        <form class="w-100" action="#" method="GET">
-            <div class="input-group">
-                <div class="input-group-prepend">
-                    <button type="button" class="btn btn-alt-danger" data-toggle="layout" data-action="header_search_off">
-                        <i class="fa fa-fw fa-times-circle"></i>
-                    </button>
-                </div>
-                <input type="text" class="form-control" placeholder="Recherche..." name="search">
-            </div>
-        </form>
+        {{-- Petits écrans : la même recherche, ouverte par la loupe du header (le ✕ la referme). --}}
+        <livewire:recherche-globale :mobile="true" />
     </div>
 </div>
+@endunless
 <!-- END Header Search -->
 
 <!-- Header Loader -->

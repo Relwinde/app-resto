@@ -9,6 +9,7 @@ use App\Support\Export\Tableau;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\On;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -25,6 +26,8 @@ class Commandes extends Component
         'annulee'        => 'Annulée',
     ];
 
+    /** Dans l'URL (?recherche=) : la recherche globale du header ouvre la liste filtrée. */
+    #[Url(as: 'recherche', except: '')]
     public string $search  = '';
     public string $statut  = '';
     public string $dateMin = '';
