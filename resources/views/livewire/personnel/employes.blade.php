@@ -8,6 +8,10 @@
                 <div class="block-options">
                     @include('partials.export')
                     @can('Créer Employé')
+                    <button type="button" wire:click="$dispatch('openModal', { component: 'personnel.modals.import-employes' })"
+                        class="btn btn-sm btn-alt-primary">
+                        <i class="fa fa-file-import mr-1"></i> Importer
+                    </button>
                     <button type="button" wire:click="$dispatch('openModal', { component: 'personnel.modals.form-employe' })"
                         class="btn btn-sm btn-primary">
                         <i class="fa fa-plus mr-1"></i> Ajouter un employé

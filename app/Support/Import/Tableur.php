@@ -164,6 +164,31 @@ final class Tableur
         return is_numeric($chiffres) ? (float) $chiffres : $texte;
     }
 
+    /**
+     * Date d'une cellule au format Y-m-d (accepte jj/mm/aaaa, jj-mm-aaaa, jj.mm.aaaa et aaaa-mm-jj ; une cellule date
+     * d'Excel arrive déjà en jj/mm/aaaa). Vide = null ; une valeur illisible est gardée telle quelle pour que la validation la signale.
+     */
+    public static function date(mixed $valeur): mixed
+    {
+        $texte = self::texte($valeur);
+        if ($texte === null) {
+            return null;
+        }
+
+        foreach (['d/m/Y', 'd-m-Y', 'd.m.Y', 'Y-m-d'] as $format) {
+            $date    = \DateTimeImmutable::createFromFormat('!'.$format, $texte);
+            $erreurs = \DateTimeImmutable::getLastErrors();
+            $propre  = $erreurs === false || ($erreurs['warning_count'] === 0 && $erreurs['error_count'] === 0);
+
+            // Année sur 4 chiffres seulement : « 15/03/24 » serait lu comme l'an 24.
+            if ($date && $propre && (int) $date->format('Y') >= 1900) {
+                return $date->format('Y-m-d');
+            }
+        }
+
+        return $texte;
+    }
+
     /** Oui/Non d'une cellule (vide = Non) ; une valeur illisible est gardée telle quelle pour que la validation la signale. */
     public static function booleen(mixed $valeur): mixed
     {
