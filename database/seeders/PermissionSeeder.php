@@ -49,6 +49,8 @@ class PermissionSeeder extends Seeder
             'Voir Paies', 'Préparer Paie', 'Valider Paie', 'Payer Paie',
             // Projets
             'Initier Projet', 'Facturer Projet',
+            // Comptabilité
+            'Voir Compte de Résultat', 'Voir Trésorerie', 'Voir Créances et Dettes', 'Voir Journal Comptable',
         ];
 
         foreach ($permissions as $perm) {

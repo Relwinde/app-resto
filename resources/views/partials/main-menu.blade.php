@@ -162,6 +162,29 @@
             @endforeach
             @endcanany
 
+            @canany(['Voir Compte de Résultat', 'Voir Trésorerie', 'Voir Créances et Dettes', 'Voir Journal Comptable'])
+            <!-- COMPTABILITÉ -->
+            <li class="nav-main-heading">Comptabilité</li>
+            @php
+                $entreesComptabilite = [
+                    ['Voir Compte de Résultat', 'comptabilite.resultat', 'fa fa-chart-line', 'Compte de résultat'],
+                    ['Voir Trésorerie', 'comptabilite.tresorerie', 'fa fa-wallet', 'Trésorerie'],
+                    ['Voir Créances et Dettes', 'comptabilite.creances', 'fa fa-balance-scale', 'Créances, dettes & TVA'],
+                    ['Voir Journal Comptable', 'comptabilite.journal', 'fa fa-book', 'Journal comptable'],
+                ];
+            @endphp
+            @foreach ($entreesComptabilite as [$permission, $route, $icone, $libelle])
+                @can($permission)
+                <li class="nav-main-item">
+                    <a class="nav-main-link {{ request()->routeIs($route) ? 'active' : '' }}" href="{{ route($route) }}" wire:navigate>
+                        <i class="nav-main-link-icon {{ $icone }}"></i>
+                        <span class="nav-main-link-name">{{ $libelle }}</span>
+                    </a>
+                </li>
+                @endcan
+            @endforeach
+            @endcanany
+
             @canany(['Voir Utilisateurs', 'Voir Rôles', 'Gérer Paramètres'])
             <!-- ADMINISTRATION -->
             <li class="nav-main-heading">Administration</li>

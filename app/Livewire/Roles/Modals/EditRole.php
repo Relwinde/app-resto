@@ -31,6 +31,7 @@ class EditRole extends ModalComponent
             'Personnel : avances'   => ['Gérer Avances'],
             'Personnel : paies'     => ['Voir Paies', 'Préparer Paie', 'Valider Paie', 'Payer Paie'],
             'Projets'            => ['Initier Projet', 'Facturer Projet'],
+            'Comptabilité'       => ['Voir Compte de Résultat', 'Voir Trésorerie', 'Voir Créances et Dettes', 'Voir Journal Comptable'],
             'Utilisateurs'       => ['Voir Utilisateurs', 'Créer Utilisateur', 'Modifier Utilisateur', 'Supprimer Utilisateur'],
             'Rôles'              => ['Voir Rôles', 'Créer Rôle', 'Modifier Rôle'],
             'Paramètres'         => ['Gérer Paramètres'],

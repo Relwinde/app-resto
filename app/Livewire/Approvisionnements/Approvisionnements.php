@@ -129,8 +129,10 @@ class Approvisionnements extends Component
                 $l->product?->name,
                 (float) $l->quantite,
                 $l->product?->unite,
+                // prix_achat est le prix TOTAL de la ligne (somme = montant de l'approvisionnement) :
+                // prix unitaire = total / quantité, montant = total.
+                $l->prix_achat !== null && (float) $l->quantite > 0 ? round((float) $l->prix_achat / (float) $l->quantite, 2) : null,
                 $l->prix_achat !== null ? (float) $l->prix_achat : null,
-                $l->prix_achat !== null ? (float) $l->quantite * (float) $l->prix_achat : null,
                 $l->numero_lot,
                 $l->date_peremption,
                 $a->caisse?->nom,
@@ -147,7 +149,7 @@ class Approvisionnements extends Component
                 'Produit'      => 'texte',
                 'Quantité'     => 'nombre',
                 'Unité'        => 'texte',
-                "Prix d'achat" => 'montant',
+                'Prix unitaire' => 'montant',
                 'Montant'      => 'montant',
                 'Lot'          => 'texte',
                 'Péremption'   => 'date',

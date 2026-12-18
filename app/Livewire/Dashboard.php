@@ -16,6 +16,7 @@ use App\Models\Paie;
 use App\Models\Perte;
 use App\Models\Presence;
 use App\Models\Product;
+use App\Support\Comptabilite\CompteResultat;
 use App\Support\Reapprovisionnement;
 use App\Support\Export\Export;
 use App\Support\Export\Tableau;
@@ -66,6 +67,7 @@ class Dashboard extends Component
         'produits-epuises'    => ['Produits épuisés', 'Voir Produits', 12],
         'personnel'           => ['Personnel', 'Voir Personnel', 4],
         'dettes-fournisseurs' => ['Dettes fournisseurs', 'Voir Approvisionnements', 4],
+        'resultat-mois'       => ['Résultat du mois', 'Voir Compte de Résultat', 4],
     ];
 
     /** Largeurs permises (colonnes sur 12) et leur libellé. */
@@ -107,6 +109,7 @@ class Dashboard extends Component
             'produitsStockBas'   => $stock['bas'] ?? null,
             'personnel'          => $affichee('personnel') ? $this->personnel() : null,
             'dettesFournisseurs' => $affichee('dettes-fournisseurs') ? $this->dettesFournisseurs() : null,
+            'resultatMois'       => $affichee('resultat-mois') ? $this->resultatMois() : null,
         ];
 
         $sousTitre = $this->periode === 'jour'
@@ -241,6 +244,16 @@ class Dashboard extends Component
                     ['Paies validées à payer', $pe['aPayer']['nb'], $pe['aPayer']['total']],
                 ],
                 'Personnel (à l\'instant)',
+            );
+        }
+
+        if ($autorise('resultat-mois')) {
+            $rm = $this->resultatMois();
+            $tableaux[] = new Tableau(
+                ['Résultat du mois' => 'texte', 'Mois en cours' => 'montant', 'Même période du mois précédent' => 'montant'],
+                array_map(fn ($cle) => [CompteResultat::POSTES[$cle][0], $rm['actuel'][$cle], $rm['precedent'][$cle]],
+                    ['chiffre_affaires', 'marge', 'charges', 'resultat']),
+                'Résultat du mois ('.$rm['libelle'].')',
             );
         }
 
@@ -622,6 +635,26 @@ class Dashboard extends Component
             ->first();
 
         return ['nb' => (int) $ligne->nb, 'total' => (float) $ligne->total];
+    }
+
+    /**
+     * Résultat du mois en cours (quelle que soit la période choisie), comparé à la même portion du mois précédent
+     * (ex. du 1er au 18 décembre vs du 1er au 18 novembre). Même calcul que l'écran Compte de résultat.
+     */
+    private function resultatMois(): array
+    {
+        $fin   = CarbonImmutable::now();
+        $debut = $fin->startOfMonth();
+
+        $actuel    = CompteResultat::calculer($debut, $fin);
+        $precedent = CompteResultat::calculer($debut->subMonthNoOverflow(), $fin->subMonthNoOverflow());
+
+        return [
+            'actuel'    => $actuel,
+            'precedent' => $precedent,
+            'variation' => self::variation($actuel['resultat'], $precedent['resultat']),
+            'libelle'   => ucfirst($debut->locale('fr')->translatedFormat('F Y')),
+        ];
     }
 
     /** Dettes fournisseurs à l'instant : reste dû des approvisionnements, dont en retard, et prochaines échéances. */

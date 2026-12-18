@@ -86,6 +86,14 @@ Route::middleware('auth')->prefix('projets')->name('projets.')->group(function (
     Route::get('/{projet}', Projets\FicheProjet::class)->whereNumber('projet')->name('fiche');
 });
 
+// Comptabilité : écrans calculés depuis les opérations (une permission par écran, vérifiée par chaque composant).
+Route::middleware('auth')->prefix('comptabilite')->name('comptabilite.')->group(function () {
+    Route::get('/resultat', App\Livewire\Comptabilite\Resultat::class)->name('resultat');
+    Route::get('/tresorerie', App\Livewire\Comptabilite\Tresorerie::class)->name('tresorerie');
+    Route::get('/creances', App\Livewire\Comptabilite\Creances::class)->name('creances');
+    Route::get('/journal', App\Livewire\Comptabilite\Journal::class)->name('journal');
+});
+
 // Page imprimable d'un export, préparée par l'écran (filtres compris) pour l'utilisateur connecté.
 Route::get('/impression/{cle}', function (string $cle) {
     $document = ImpressionExport::recuperer($cle);
