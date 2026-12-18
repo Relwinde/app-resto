@@ -28,13 +28,18 @@ use App\Support\Export\Impression as ImpressionExport;
 Route::get('/', fn() => redirect()->route('dashboard'));
 Route::get('/dashboard', Dashboard::class)->name('dashboard')->middleware('auth');
 Route::get('/produits', Produits::class)->name('produits')->middleware('auth');
-// Étiquettes à code-barres : un produit (?produit=) ou ceux de la recherche (?recherche=), ?exemplaires= par produit.
+// Étiquettes à code-barres : un produit (?produit=), une sélection (?produits=1,2,3) ou ceux de la recherche (?recherche=).
+// ?exemplaires= : nombre initial par produit, ajustable ensuite produit par produit sur la planche.
 Route::get('/produits/etiquettes', function (Illuminate\Http\Request $request) {
     Gate::authorize('Voir Produits');
     $exemplaires = max(1, min(50, (int) $request->query('exemplaires', 1)));
-    $produits = $request->filled('produit')
-        ? App\Models\Product::whereKey((int) $request->query('produit'))->get()
-        : Produits::recherche((string) $request->query('recherche', ''))->get();
+    $produits = match (true) {
+        $request->filled('produit')  => App\Models\Product::whereKey((int) $request->query('produit'))->get(),
+        $request->filled('produits') => App\Models\Product::whereKey(
+                collect(explode(',', (string) $request->query('produits')))->map(fn ($id) => (int) $id)->filter()->unique()->take(1000)->all()
+            )->orderBy('name')->orderBy('id')->get(),
+        default => Produits::recherche((string) $request->query('recherche', ''))->get(),
+    };
     $produits = $produits->filter(fn ($p) => $p->code);
     return view('produits.etiquettes', compact('produits', 'exemplaires'));
 })->name('produits.etiquettes')->middleware('auth');

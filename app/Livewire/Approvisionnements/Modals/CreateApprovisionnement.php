@@ -25,7 +25,8 @@ class CreateApprovisionnement extends ModalComponent
 
     public array $lignes = [];
 
-    public function mount(): void
+    /** $produits : ids cochés dans la liste des produits, une ligne pré-remplie par produit approvisionnable. */
+    public function mount(array $produits = []): void
     {
         if (! Caisse::sessionOuverte()) {
             $this->dispatch('notify', message: 'Aucune session de caisse ouverte.', type: 'error');
@@ -33,7 +34,26 @@ class CreateApprovisionnement extends ModalComponent
             return;
         }
 
-        $this->ajouterLigne();
+        $ids = array_values(array_unique(array_filter(array_map('intval', $produits))));
+        if ($ids !== []) {
+            $approvisionnables = Product::whereKey($ids)->where('is_suppliable', true)->orderBy('name')->pluck('id');
+
+            foreach ($approvisionnables as $id) {
+                $this->ajouterLigne();
+                $this->lignes[array_key_last($this->lignes)]['product_id'] = $id;
+            }
+
+            $ignores = count($ids) - $approvisionnables->count();
+            if ($ignores > 0) {
+                $this->dispatch('notify', type: 'warning', message: $ignores > 1
+                    ? "{$ignores} produits non approvisionnables ont été ignorés."
+                    : '1 produit non approvisionnable a été ignoré.');
+            }
+        }
+
+        if ($this->lignes === []) {
+            $this->ajouterLigne();
+        }
     }
 
     public function render()
@@ -208,6 +228,7 @@ class CreateApprovisionnement extends ModalComponent
         Alertes::approvisionnementEnregistre($approvisionnement);
         Alertes::verifierStock(array_column($this->lignes, 'product_id'));
 
+        $this->dispatch('notify', message: "Approvisionnement {$approvisionnement->numero} enregistré.", type: 'success');
         $this->dispatch('approvisionnement-created');
         $this->reset();
         $this->closeModal();

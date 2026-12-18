@@ -8,11 +8,32 @@
                 <h3 class="block-title">{{ $pageHeader['subtitle'] }}</h3>
                 <div class="block-options">
                     @include('partials.export')
-                    {{-- Étiquettes à code-barres des produits de la recherche en cours, dans un nouvel onglet. --}}
-                    <a href="{{ route('produits.etiquettes', array_filter(['recherche' => $search])) }}" target="_blank"
-                        class="btn btn-sm btn-alt-secondary">
-                        <i class="fa fa-barcode"></i> Étiquettes
-                    </a>
+                    {{-- Étiquettes à code-barres, dans un nouvel onglet : les produits cochés qui ont un code,
+                         ou à défaut ceux de la recherche en cours. --}}
+                    @if (count($selection))
+                        <div class="btn-group">
+                            @if ($avecCode)
+                                <a href="{{ route('produits.etiquettes', ['produits' => implode(',', $selection)]) }}" target="_blank"
+                                    class="btn btn-sm btn-alt-primary">
+                                    <i class="fa fa-barcode"></i> Étiquettes ({{ $avecCode }})
+                                </a>
+                            @else
+                                <button type="button" class="btn btn-sm btn-alt-primary" disabled
+                                    title="Aucun produit de la sélection n'a de code-barres">
+                                    <i class="fa fa-barcode"></i> Étiquettes (0)
+                                </button>
+                            @endif
+                            <button type="button" wire:click="viderSelection" class="btn btn-sm btn-alt-primary"
+                                title="Vider la sélection" aria-label="Vider la sélection">
+                                <i class="fa fa-times"></i>
+                            </button>
+                        </div>
+                    @else
+                        <a href="{{ route('produits.etiquettes', array_filter(['recherche' => $search])) }}" target="_blank"
+                            class="btn btn-sm btn-alt-secondary">
+                            <i class="fa fa-barcode"></i> Étiquettes
+                        </a>
+                    @endif
                     @can('Créer Produit')
                     <button wire:click="$dispatch('openModal', { component: 'produits.modals.import-produits' })"
                         class="btn btn-sm btn-alt-primary">
@@ -39,9 +60,40 @@
                         placeholder="Recherche par nom ou code-barres..." id="search-input" name="search-input">
                 </div>
 
+                {{-- Rappelle la sélection (qui peut comporter des produits d'autres pages ou d'une autre recherche)
+                     et ses actions. L'approvisionnement ne reprend que les produits approvisionnables. --}}
+                @if (count($selection))
+                    <div class="alert alert-info d-flex flex-wrap align-items-center justify-content-between py-2 mx-3">
+                        <span class="my-1">
+                            <i class="fa fa-check-square mr-1"></i>
+                            {{ count($selection) }} produit{{ count($selection) > 1 ? 's' : '' }} sélectionné{{ count($selection) > 1 ? 's' : '' }}
+                        </span>
+                        <div class="my-1">
+                            @can('Créer Approvisionnement')
+                                <button type="button" class="btn btn-sm btn-primary"
+                                    wire:click="$dispatch('openModal', { component: 'approvisionnements.modals.create-approvisionnement', arguments: { produits: {{ json_encode(array_values($selection)) }} } })"
+                                    @disabled(! $approvisionnables)
+                                    @if (! $approvisionnables) title="Aucun produit approvisionnable dans la sélection" @endif>
+                                    <i class="fa fa-truck-loading mr-1"></i> Créer un approvisionnement ({{ $approvisionnables }})
+                                </button>
+                            @endcan
+                            <button type="button" wire:click="viderSelection" class="btn btn-sm btn-alt-secondary">
+                                <i class="fa fa-times mr-1"></i> Vider la sélection
+                            </button>
+                        </div>
+                    </div>
+                @endif
+
                 <table class="table table-bordered table-striped table-vcenter table-responsive-md">
                     <thead>
                         <tr>
+                            <th class="text-center" style="width: 40px;">
+                                {{-- La clé change avec l'état : la case est remplacée au rendu, donc toujours à jour. --}}
+                                <input type="checkbox" wire:click.prevent="basculerPage"
+                                    wire:key="cocher-page-{{ $produits->currentPage() }}-{{ $pageCochee ? 1 : 0 }}"
+                                    @checked($pageCochee) @disabled(! $idsPage)
+                                    title="Sélectionner les produits de la page" aria-label="Sélectionner les produits de la page">
+                            </th>
                             <th>Nom</th>
                             <th>Catégorie</th>
                             <th>Prix vente</th>
@@ -55,7 +107,11 @@
 
                     <tbody>
                         @forelse ($produits as $produit)
-                            <tr>
+                            <tr wire:key="produit-{{ $produit->id }}" @class(['table-active' => in_array($produit->id, $selection)])>
+                                <td class="text-center">
+                                    <input type="checkbox" wire:model.live="selection" value="{{ $produit->id }}"
+                                        aria-label="Sélectionner {{ $produit->name }}">
+                                </td>
                                 <td>{{ $produit->name }}</td>
                                 <td>{{ $produit->category?->name ?? '-' }}</td>
                                 <td>{{ number_format($produit->prix_vente, 0, ',', ' ') }}</td>

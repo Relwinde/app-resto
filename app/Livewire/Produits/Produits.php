@@ -7,6 +7,7 @@ use App\Models\Product;
 use App\Support\Export\Export;
 use App\Support\Export\Tableau;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Component;
 use Livewire\Attributes\On;
@@ -19,6 +20,9 @@ class Produits extends Component
 
     public string $search = '';
 
+    /** Produits cochés pour l'impression des étiquettes : conservés d'une page et d'une recherche à l'autre. */
+    public array $selection = [];
+
     public function updatingSearch(): void
     {
         $this->resetPage();
@@ -29,12 +33,39 @@ class Produits extends Component
         $this->search = '';
     }
 
+    /** Les cases à cocher envoient des chaînes : on garde des ids entiers, sans doublon. */
+    public function updatedSelection(): void
+    {
+        $this->selection = array_values(array_unique(array_filter(array_map('intval', $this->selection))));
+    }
+
+    /** Case de l'en-tête : coche les produits de la page, ou les décoche s'ils l'étaient tous. */
+    public function basculerPage(): void
+    {
+        $ids = $this->idsPage($this->requete()->paginate(10)->getCollection());
+        if ($ids === []) {
+            return;
+        }
+
+        $this->selection = array_diff($ids, $this->selection) === []
+            ? array_values(array_diff($this->selection, $ids))
+            : array_values(array_unique(array_merge($this->selection, $ids)));
+    }
+
+    /** Vidée aussi une fois l'approvisionnement créé depuis la sélection enregistré. */
+    #[On('approvisionnement-created')]
+    public function viderSelection(): void
+    {
+        $this->selection = [];
+    }
+
     public function delete(int $id): void
     {
         Gate::authorize('Supprimer Produit');
         $produit = Product::find($id);
         if ($produit) {
             $produit->delete();
+            $this->selection = array_values(array_diff($this->selection, [$id]));
             $this->dispatch('produit-deleted');
         }
     }
@@ -46,7 +77,16 @@ class Produits extends Component
     {
         Gate::authorize('Voir Produits');
 
-        $produits = $this->requete()->with('category')->paginate(10);
+        $produits   = $this->requete()->with('category')->paginate(10);
+        $idsPage    = $this->idsPage($produits->getCollection());
+        $pageCochee = $idsPage !== [] && array_diff($idsPage, $this->selection) === [];
+
+        // Ce que la sélection permet : étiquettes (produits avec code-barres) et approvisionnement (produits approvisionnables).
+        $avecCode = $approvisionnables = 0;
+        if ($this->selection !== []) {
+            $avecCode          = Product::whereKey($this->selection)->whereNotNull('code')->where('code', '!=', '')->count();
+            $approvisionnables = Product::whereKey($this->selection)->where('is_suppliable', true)->count();
+        }
 
         $pageHeader = [
             'title'       => 'Produits',
@@ -58,9 +98,19 @@ class Produits extends Component
         ];
 
         return view('livewire.produits.produits', [
-            'produits'   => $produits,
-            'pageHeader' => $pageHeader,
+            'produits'          => $produits,
+            'idsPage'           => $idsPage,
+            'pageCochee'        => $pageCochee,
+            'avecCode'          => $avecCode,
+            'approvisionnables' => $approvisionnables,
+            'pageHeader'        => $pageHeader,
         ])->layout('components.layouts.app', ['title' => 'Produits']);
+    }
+
+    /** Ids des produits de la page. */
+    private function idsPage(Collection $produits): array
+    {
+        return $produits->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
     }
 
     /** Produits selon la recherche (liste, export et étiquettes) : par nom ou par code-barres. */
