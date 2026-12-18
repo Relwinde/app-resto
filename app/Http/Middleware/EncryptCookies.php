@@ -12,6 +12,7 @@ class EncryptCookies extends Middleware
      * @var array<int, string>
      */
     protected $except = [
-        //
+        // Menu latéral épinglé (« 1 ») : préférence d'affichage écrite par le navigateur (voir partials/sidebar-left).
+        'menu_epingle',
     ];
 }

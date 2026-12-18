@@ -2,19 +2,32 @@
     <!-- Left Section -->
     <div class="d-flex align-items-center {{ ($modeCaisse ?? false) ? 'flex-grow-1 mr-2' : '' }}" @if ($modeCaisse ?? false) style="min-width: 0;" @endif>
         <!-- Toggle Sidebar -->
-        {{-- En mode caisse, le menu est masqué : ce bouton l'ouvre à toutes les tailles d'écran, en grand pour le doigt. --}}
-        <button type="button" class="btn {{ ($modeCaisse ?? false) ? '' : 'btn-sm d-lg-none' }} btn-dual mr-2" data-toggle="layout" data-action="sidebar_toggle" aria-label="Menu">
+        {{-- ☰ : petits écrans (menu par-dessus la page). En mode caisse, à toutes les tailles et en grand pour le doigt. --}}
+        <button type="button" class="btn {{ ($modeCaisse ?? false) ? '' : 'btn-sm d-lg-none' }} btn-dual mr-2" data-toggle="layout" data-action="sidebar_toggle" aria-label="Menu" title="Menu">
             <i class="fa fa-fw fa-bars"></i>
         </button>
         <!-- END Toggle Sidebar -->
 
-        <!-- Toggle Mini Sidebar -->
+        <!-- Verrouillage du menu (grand écran) -->
         @unless ($modeCaisse ?? false)
-        <button type="button" class="btn btn-sm btn-dual mr-2 d-none d-lg-inline-block" data-toggle="layout" data-action="sidebar_mini_toggle">
+        {{--
+            ⋮ (bouton du template) : verrouille le menu ouvert, ou le déverrouille (réduit aux icônes, ouvert au survol).
+            Le choix est gardé dans le cookie « menu_epingle », lu par le layout à chaque page (wire:navigate compris).
+        --}}
+        <button type="button" class="btn btn-sm btn-dual mr-2 d-none d-lg-inline-block"
+            x-data="{ verrouille: @js($menuEpingle ?? false) }"
+            :title="verrouille ? 'Déverrouiller le menu (icônes, ouvert au survol)' : 'Verrouiller le menu ouvert'"
+            :aria-pressed="verrouille ? 'true' : 'false'"
+            aria-label="Verrouiller le menu"
+            @click="
+                verrouille = ! verrouille;
+                document.cookie = 'menu_epingle=' + (verrouille ? '1' : '0') + '; path=/; max-age=31536000; SameSite=Lax';
+                document.getElementById('page-container').classList.toggle('sidebar-mini', ! verrouille);
+            ">
             <i class="fa fa-fw fa-ellipsis-v"></i>
         </button>
         @endunless
-        <!-- END Toggle Mini Sidebar -->
+        <!-- END Verrouillage du menu -->
 
         @if ($modeCaisse ?? false)
         {{-- Mode caisse : la page Caisse y place sa barre (session, soldes, Dépôt, Fermer la session) avec @teleport,

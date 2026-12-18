@@ -62,11 +62,17 @@
 </head>
 
 <body>
-    {{-- Mode caisse (écran tactile) : menu masqué, ouvert par le bouton ☰ du header ; pleine largeur. --}}
+    {{--
+        Menu latéral (grand écran) : par défaut réduit à ses icônes et ouvert au survol (« sidebar-mini » du template).
+        Verrouillé ouvert avec le bouton ⋮ du header : cookie « menu_epingle » = 1, lu ici à chaque rendu
+        (wire:navigate compris), donc le choix tient d'une page à l'autre.
+        Mode caisse (écran tactile) : toujours sans menu, ouvert par ☰ ; pleine largeur.
+    --}}
     @php
-        $modeCaisse = $modeCaisse ?? false;
+        $modeCaisse  = $modeCaisse ?? false;
+        $menuEpingle = ! $modeCaisse && request()->cookie('menu_epingle') === '1';
     @endphp
-    <div id="page-container" class="sidebar-dark enable-page-overlay side-scroll page-header-fixed {{ $modeCaisse ? 'mode-caisse' : 'sidebar-o main-content-narrow' }}">
+    <div id="page-container" class="sidebar-dark enable-page-overlay side-scroll page-header-fixed {{ $modeCaisse ? 'mode-caisse' : 'sidebar-o main-content-narrow'.($menuEpingle ? '' : ' sidebar-mini') }}">
 
         <!-- Sidebar -->
         @include('partials.sidebar-left')
