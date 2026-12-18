@@ -41,13 +41,19 @@
     @keydown.window="ecouterScanner($event)">
     <style>
         /* Écran tactile : pas de zoom au double appui ni de sélection de texte, retour visuel à l'appui (pas de survol au doigt). */
-        .caisse-tactile .btn, .caisse-tactile .nav-link {
+        /* .caisse-entete : la barre de caisse, téléportée dans le header (hors de .caisse-tactile). */
+        .caisse-tactile .btn, .caisse-tactile .nav-link, .caisse-entete .btn {
             touch-action: manipulation; -webkit-tap-highlight-color: transparent; user-select: none;
         }
-        .caisse-tactile .btn:active { transform: scale(.97); }
+        .caisse-tactile .btn:active, .caisse-entete .btn:active { transform: scale(.97); }
         /* Spécificité volontairement basse : tuiles (100 px) et touches du pavé (56 px) l'emportent. */
-        .caisse-tactile .btn { min-height: 44px; }
-        .caisse-tactile .min-w-0 { min-width: 0; }
+        .caisse-tactile .btn, .caisse-entete .btn { min-height: 44px; }
+        .caisse-tactile .min-w-0, .caisse-entete.min-w-0, .caisse-entete .min-w-0 { min-width: 0; }
+        /* Barre de caisse dans le header : blocs sur deux lignes serrées, soldes séparés par un filet. */
+        .caisse-entete .caisse-entete-bloc { display: flex; flex-direction: column; justify-content: center; line-height: 1.25; }
+        .caisse-entete .caisse-entete-bloc .badge { align-self: flex-start; }
+        .caisse-entete .caisse-entete-bloc small { font-size: .78rem; }
+        .caisse-entete .caisse-entete-solde { border-left: 1px solid #e4e7ed; padding-left: 1rem; }
         [x-cloak] { display: none !important; }
         .caisse-tactile .nav-tabs-block .nav-link { padding-top: .85rem; padding-bottom: .85rem; }
         .caisse-tactile .form-control { min-height: 44px; }
@@ -88,7 +94,7 @@
         /* Panier : boutons − / + / × carrés de 44 px, liste à la hauteur de l'écran. */
         .caisse-panier-liste { max-height: 45vh; overflow-y: auto; }
         .caisse-panier-liste td { padding-top: .5rem; padding-bottom: .5rem; }
-        .caisse-tactile .btn-carre { width: 44px; height: 44px; min-height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+        .caisse-tactile .btn-carre, .caisse-entete .btn-carre { width: 44px; height: 44px; min-height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
         .caisse-quantite { min-width: 52px; font-size: 1.1rem; font-weight: 700; }
 
         /* Grand écran : la fenêtre de caisse ne défile pas (hauteur fixée par le layout en mode caisse).
@@ -130,84 +136,81 @@
         }
     </style>
 
-    {{-- Barre de caisse --}}
-    @if (! $caisseEspeces && ! $caisseMobile)
-        <div class="alert alert-warning">
-            <i class="fa fa-exclamation-triangle mr-2"></i> Aucune caisse active configurée.
-        </div>
-    @else
-        <div class="block block-rounded mb-2">
-            <div class="block-content py-2 d-flex flex-wrap align-items-center gap-3">
-
-                <div class="d-flex align-items-center">
+    {{-- Barre de caisse, placée dans le header (#header-caisse, voir partials/header) pour libérer de la hauteur.
+         @teleport la garde dans ce composant : soldes, session et boutons restent à jour comme avant.
+         Le header est étroit : libellés secondaires masqués selon la largeur, nom complet en infobulle. --}}
+    @teleport('#header-caisse')
+        <div class="caisse-entete d-flex align-items-center flex-grow-1 gap-3 min-w-0">
+            @if (! $caisseEspeces && ! $caisseMobile)
+                <span class="text-warning font-w600 text-truncate">
+                    <i class="fa fa-exclamation-triangle mr-1"></i> Aucune caisse active configurée.
+                </span>
+            @else
+                {{-- Session : badge, et en petit dessous depuis quand / par qui. --}}
+                <div class="caisse-entete-bloc min-w-0">
                     @if ($sessionActive)
-                        <span class="badge badge-success mr-2">Session ouverte</span>
-                        <span class="text-muted">
-                            depuis {{ $sessionActive->created_at->isToday() ? $sessionActive->created_at->format('H:i') : $sessionActive->created_at->format('d/m à H:i') }}
-                            · {{ $sessionActive->user->name }}
-                        </span>
+                        @php
+                            $depuis = $sessionActive->created_at->isToday() ? $sessionActive->created_at->format('H:i') : $sessionActive->created_at->format('d/m H:i');
+                        @endphp
+                        <span class="badge badge-success" title="Depuis {{ $depuis }} · {{ $sessionActive->user->name }}">Session ouverte</span>
+                        <small class="d-none d-lg-block text-muted text-truncate">depuis {{ $depuis }} · {{ $sessionActive->user->name }}</small>
                     @else
-                        <span class="badge badge-secondary mr-2">Aucune session</span>
-                        <span class="text-muted d-none d-md-inline">Ouvrez une session pour enregistrer des ventes.</span>
+                        <span class="badge badge-secondary">Aucune session</span>
                     @endif
                 </div>
 
-                @if ($caisseEspeces)
-                    <div class="text-nowrap">
-                        <i class="fa fa-coins text-warning mr-1"></i>
-                        <span class="text-muted">{{ $caisseEspeces->nom }}</span>
-                        <strong class="ml-1">{{ number_format($caisseEspeces->solde_actuel, 0, ',', ' ') }} FCFA</strong>
-                    </div>
-                @endif
+                {{-- Soldes : nom de la caisse en petit au-dessus du montant. --}}
+                @foreach ([[$caisseEspeces, 'fa-coins text-warning'], [$caisseMobile, 'fa-mobile-alt text-primary']] as [$caisse, $icone])
+                    @if ($caisse)
+                        <div class="caisse-entete-solde d-none d-md-flex align-items-center flex-shrink-0" title="{{ $caisse->nom }}">
+                            <i class="fa fa-fw {{ $icone }} mr-2"></i>
+                            <div class="caisse-entete-bloc">
+                                <small class="d-none d-lg-block text-muted">{{ $caisse->nom }}</small>
+                                <strong class="text-nowrap">{{ number_format($caisse->solde_actuel, 0, ',', ' ') }} FCFA</strong>
+                            </div>
+                        </div>
+                    @endif
+                @endforeach
 
-                @if ($caisseMobile)
-                    <div class="text-nowrap">
-                        <i class="fa fa-mobile-alt text-primary mr-1"></i>
-                        <span class="text-muted">{{ $caisseMobile->nom }}</span>
-                        <strong class="ml-1">{{ number_format($caisseMobile->solde_actuel, 0, ',', ' ') }} FCFA</strong>
-                    </div>
-                @endif
-
-                <div class="ml-auto d-flex gap-1">
+                <div class="ml-auto d-flex gap-1 flex-shrink-0">
                     @if ($sessionActive)
                         @can('Enregistrer Dépôt')
                             <button type="button"
                                 wire:click="$dispatch('openModal', { component: 'caisses.modals.creer-depot' })"
-                                class="btn btn-alt-info">
-                                <i class="fa fa-fw fa-plus"></i> Dépôt
+                                class="btn btn-alt-info" title="Dépôt" aria-label="Dépôt">
+                                <i class="fa fa-fw fa-plus"></i><span class="d-none d-lg-inline ml-1">Dépôt</span>
                             </button>
                         @endcan
                         @can('Fermer Session Caisse')
                             <button type="button"
                                 wire:click="$dispatch('openModal', { component: 'caisses.modals.fermer-session' })"
-                                class="btn btn-alt-danger">
-                                <i class="fa fa-fw fa-lock"></i> Fermer la session
+                                class="btn btn-alt-danger" title="Fermer la session" aria-label="Fermer la session">
+                                <i class="fa fa-fw fa-lock"></i><span class="d-none d-lg-inline ml-1">Fermer</span>
                             </button>
                         @endcan
                     @else
                         @can('Ouvrir Session Caisse')
                             <button type="button"
                                 wire:click="$dispatch('openModal', { component: 'caisses.modals.ouvrir-session' })"
-                                class="btn btn-warning">
+                                class="btn btn-warning text-nowrap">
                                 <i class="fa fa-fw fa-unlock"></i> Ouvrir la session
                             </button>
                         @endcan
                     @endif
-
-                    {{-- Plein écran (comme une borne) ; conservé en changeant de page, Échap ou ce bouton le quittent. --}}
-                    <button type="button" wire:ignore class="btn btn-alt-secondary btn-carre"
-                        x-data="{ plein: !! document.fullscreenElement }"
-                        x-show="document.fullscreenEnabled"
-                        x-on:fullscreenchange.document="plein = !! document.fullscreenElement"
-                        @click="plein ? document.exitFullscreen() : document.documentElement.requestFullscreen()"
-                        :aria-label="plein ? 'Quitter le plein écran' : 'Plein écran'">
-                        <i class="fa fa-fw" :class="plein ? 'fa-compress' : 'fa-expand'"></i>
-                    </button>
                 </div>
+            @endif
 
-            </div>
+            {{-- Plein écran (comme une borne) ; conservé en changeant de page, Échap ou ce bouton le quittent. --}}
+            <button type="button" wire:ignore class="btn btn-alt-secondary btn-carre flex-shrink-0 {{ ! $caisseEspeces && ! $caisseMobile ? 'ml-auto' : '' }}"
+                x-data="{ plein: !! document.fullscreenElement }"
+                x-show="document.fullscreenEnabled"
+                x-on:fullscreenchange.document="plein = !! document.fullscreenElement"
+                @click="plein ? document.exitFullscreen() : document.documentElement.requestFullscreen()"
+                :aria-label="plein ? 'Quitter le plein écran' : 'Plein écran'">
+                <i class="fa fa-fw" :class="plein ? 'fa-compress' : 'fa-expand'"></i>
+            </button>
         </div>
-    @endif
+    @endteleport
 
     <div class="row caisse-zone">
 

@@ -1,6 +1,6 @@
 <div class="content-header">
     <!-- Left Section -->
-    <div class="d-flex align-items-center">
+    <div class="d-flex align-items-center {{ ($modeCaisse ?? false) ? 'flex-grow-1 mr-2' : '' }}" @if ($modeCaisse ?? false) style="min-width: 0;" @endif>
         <!-- Toggle Sidebar -->
         {{-- En mode caisse, le menu est masqué : ce bouton l'ouvre à toutes les tailles d'écran, en grand pour le doigt. --}}
         <button type="button" class="btn {{ ($modeCaisse ?? false) ? '' : 'btn-sm d-lg-none' }} btn-dual mr-2" data-toggle="layout" data-action="sidebar_toggle" aria-label="Menu">
@@ -16,6 +16,11 @@
         @endunless
         <!-- END Toggle Mini Sidebar -->
 
+        @if ($modeCaisse ?? false)
+        {{-- Mode caisse : la page Caisse y place sa barre (session, soldes, Dépôt, Fermer la session) avec @teleport,
+             pour laisser toute la hauteur de l'écran au catalogue et au panier. Pas de recherche ici. --}}
+        <div id="header-caisse" class="d-flex align-items-center flex-grow-1" style="min-width: 0;"></div>
+        @else
         <!-- Open Search Section (visible on smaller screens) -->
         <button type="button" class="btn btn-sm btn-dual d-md-none" data-toggle="layout" data-action="header_search_on">
             <i class="fa fa-fw fa-search"></i>
@@ -34,6 +39,7 @@
             </div>
         </form>
         <!-- END Search Form -->
+        @endif
     </div>
     <!-- END Left Section -->
 
@@ -47,8 +53,11 @@
         <div class="dropdown d-inline-block ml-2">
             <button type="button" class="btn btn-sm btn-dual d-flex align-items-center" id="page-header-user-dropdown" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
                 <img class="rounded-circle" src="{{ asset('assets/media/avatars/avatar10.jpg') }}" alt="Avatar" style="width: 21px;">
+                {{-- Mode caisse : avatar seul (le nom est dans le menu), la barre de caisse occupe le header. --}}
+                @unless ($modeCaisse ?? false)
                 <span class="d-none d-sm-inline-block ml-2">{{ Auth::user()->name }}</span>
                 <i class="fa fa-fw fa-angle-down d-none d-sm-inline-block ml-1 mt-1"></i>
+                @endunless
             </button>
             <div class="dropdown-menu dropdown-menu-md dropdown-menu-right p-0 border-0" aria-labelledby="page-header-user-dropdown">
                 <div class="p-3 text-center bg-primary-dark rounded-top">
