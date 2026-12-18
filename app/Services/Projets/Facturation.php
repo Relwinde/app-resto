@@ -71,6 +71,24 @@ class Facturation
         $this->recalculer($facture);
     }
 
+    /** Corrige une ligne du brouillon ; elle garde sa place (ordre inchangé). */
+    public function modifierLigne(Facture $facture, int $ligneId, string $designation, float $quantite, float $prixUnitaire): void
+    {
+        $this->exigerBrouillon($facture);
+
+        $ligne = $facture->lignes()->whereKey($ligneId)->first()
+            ?? throw new RuntimeException('Cette ligne n\'existe plus.');
+
+        $ligne->update([
+            'designation'   => $designation,
+            'quantite'      => $quantite,
+            'prix_unitaire' => $prixUnitaire,
+            'montant'       => round($quantite * $prixUnitaire, 2),
+        ]);
+
+        $this->recalculer($facture);
+    }
+
     public function supprimerLigne(Facture $facture, int $ligneId): void
     {
         $this->exigerBrouillon($facture);

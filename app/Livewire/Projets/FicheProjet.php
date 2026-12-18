@@ -31,6 +31,12 @@ class FicheProjet extends Component
     public string $ligneQuantite    = '1';
     public string $lignePrix        = '';
 
+    // Ligne de facture en cours de modification (null : aucune)
+    public ?int $ligneEditee       = null;
+    public string $editDesignation = '';
+    public string $editQuantite    = '';
+    public string $editPrix        = '';
+
     public function mount(Projet $projet): void
     {
         abort_unless(Gate::any(['Initier Projet', 'Facturer Projet']), 403);
@@ -104,16 +110,7 @@ class FicheProjet extends Component
     {
         Gate::authorize('Facturer Projet');
 
-        $this->validate([
-            'ligneDesignation' => ['required', 'string', 'max:255'],
-            'ligneQuantite'    => ['required', 'numeric', 'gt:0', 'max:99999999'],
-            'lignePrix'        => ['required', 'numeric', 'min:0', 'max:999999999999'],
-        ], [
-            'ligneDesignation.required' => 'Indiquez la désignation.',
-            'ligneQuantite.required'    => 'Indiquez la quantité.',
-            'ligneQuantite.gt'          => 'La quantité doit être supérieure à 0.',
-            'lignePrix.required'        => 'Indiquez le prix unitaire.',
-        ]);
+        $this->validerLigne('ligneDesignation', 'ligneQuantite', 'lignePrix');
 
         $this->action(function () use ($facturation) {
             $facturation->ajouterLigne(
@@ -127,10 +124,59 @@ class FicheProjet extends Component
         });
     }
 
+    /** Passe une ligne en modification : ses valeurs sont chargées dans les champs de la ligne. */
+    public function editerLigne(int $ligneId): void
+    {
+        Gate::authorize('Facturer Projet');
+        $this->action(function () use ($ligneId) {
+            $ligne = $this->factureBrouillon()->lignes()->whereKey($ligneId)->first()
+                ?? throw new RuntimeException('Cette ligne n\'existe plus.');
+
+            $this->ligneEditee     = $ligne->id;
+            $this->editDesignation = (string) $ligne->designation;
+            $this->editQuantite    = (string) (float) $ligne->quantite;
+            $this->editPrix        = (string) (float) $ligne->prix_unitaire;
+            $this->resetErrorBag();
+        });
+    }
+
+    public function annulerEdition(): void
+    {
+        $this->ligneEditee = null;
+        $this->resetErrorBag(['editDesignation', 'editQuantite', 'editPrix']);
+    }
+
+    public function enregistrerLigne(Facturation $facturation): void
+    {
+        Gate::authorize('Facturer Projet');
+
+        if ($this->ligneEditee === null) {
+            return;
+        }
+
+        $this->validerLigne('editDesignation', 'editQuantite', 'editPrix');
+
+        $this->action(function () use ($facturation) {
+            $facturation->modifierLigne(
+                $this->factureBrouillon(),
+                $this->ligneEditee,
+                trim($this->editDesignation),
+                (float) $this->editQuantite,
+                (float) $this->editPrix,
+            );
+            $this->ligneEditee = null;
+        }, 'Ligne modifiée.');
+    }
+
     public function supprimerLigne(int $ligneId, Facturation $facturation): void
     {
         Gate::authorize('Facturer Projet');
-        $this->action(fn () => $facturation->supprimerLigne($this->factureBrouillon(), $ligneId));
+        $this->action(function () use ($facturation, $ligneId) {
+            $facturation->supprimerLigne($this->factureBrouillon(), $ligneId);
+            if ($this->ligneEditee === $ligneId) {
+                $this->annulerEdition();
+            }
+        });
     }
 
     public function emettre(Facturation $facturation): void
@@ -143,6 +189,7 @@ class FicheProjet extends Component
             $facture = $this->factureBrouillon();
             $facturation->modifierEntete($facture, $this->entete());
             $facturation->emettre($facture, $this->date_emission);
+            $this->ligneEditee = null;
             Alertes::factureEmise($facture->refresh());
         }, 'Facture émise.');
     }
@@ -153,6 +200,7 @@ class FicheProjet extends Component
         $this->action(function () use ($facturation) {
             $facture = $this->projet->factureActive ?? throw new RuntimeException('Aucune facture à annuler.');
             $facturation->annuler($facture);
+            $this->ligneEditee = null;
             $this->chargerEntete();
         }, 'Facture annulée.');
     }
@@ -214,6 +262,21 @@ class FicheProjet extends Component
             'objet.required'    => "Indiquez l'objet de la facture.",
             'taux_tva.required' => 'Indiquez le taux de TVA (0 si non applicable).',
             'taux_tva.max'      => 'Le taux de TVA ne peut pas dépasser 100 %.',
+        ]);
+    }
+
+    /** Règles d'une ligne de facture, communes à l'ajout et à la modification (noms des champs en paramètres). */
+    private function validerLigne(string $designation, string $quantite, string $prix): void
+    {
+        $this->validate([
+            $designation => ['required', 'string', 'max:255'],
+            $quantite    => ['required', 'numeric', 'gt:0', 'max:99999999'],
+            $prix        => ['required', 'numeric', 'min:0', 'max:999999999999'],
+        ], [
+            "{$designation}.required" => 'Indiquez la désignation.',
+            "{$quantite}.required"    => 'Indiquez la quantité.',
+            "{$quantite}.gt"          => 'La quantité doit être supérieure à 0.',
+            "{$prix}.required"        => 'Indiquez le prix unitaire.',
         ]);
     }
 

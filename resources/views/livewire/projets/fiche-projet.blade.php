@@ -178,24 +178,61 @@
                                             <th class="text-right" style="width: 90px;">Qté</th>
                                             <th class="text-right" style="width: 140px;">P.U.</th>
                                             <th class="text-right" style="width: 150px;">Montant</th>
-                                            @if ($brouillon && $peutFacturer) <th style="width: 40px;"></th> @endif
+                                            @if ($brouillon && $peutFacturer) <th style="width: 80px;"></th> @endif
                                         </tr>
                                     </thead>
                                     <tbody>
                                         @forelse ($facture->lignes as $ligne)
+                                            @if ($brouillon && $peutFacturer && $ligneEditee === $ligne->id)
+                                                {{-- Ligne en modification : Entrée enregistre, Échap annule. --}}
+                                                <tr wire:key="ligne-{{ $ligne->id }}-edition" class="table-active">
+                                                    <td>
+                                                        <label class="sr-only" for="editDesignation">Désignation</label>
+                                                        <input wire:model="editDesignation" id="editDesignation" type="text" class="form-control form-control-sm"
+                                                            wire:keydown.enter.prevent="enregistrerLigne" wire:keydown.escape="annulerEdition"
+                                                            x-init="$el.focus()">
+                                                        @error('editDesignation') <div class="text-danger small">{{ $message }}</div> @enderror
+                                                    </td>
+                                                    <td>
+                                                        <label class="sr-only" for="editQuantite">Quantité</label>
+                                                        <input wire:model="editQuantite" id="editQuantite" type="number" min="0" step="0.01" class="form-control form-control-sm text-right"
+                                                            wire:keydown.enter.prevent="enregistrerLigne" wire:keydown.escape="annulerEdition">
+                                                        @error('editQuantite') <div class="text-danger small">{{ $message }}</div> @enderror
+                                                    </td>
+                                                    <td>
+                                                        <label class="sr-only" for="editPrix">Prix unitaire</label>
+                                                        <input wire:model="editPrix" id="editPrix" type="number" min="0" step="1" class="form-control form-control-sm text-right"
+                                                            wire:keydown.enter.prevent="enregistrerLigne" wire:keydown.escape="annulerEdition">
+                                                        @error('editPrix') <div class="text-danger small">{{ $message }}</div> @enderror
+                                                    </td>
+                                                    <td class="text-right text-muted">{{ $fcfa($ligne->montant) }}</td>
+                                                    <td class="text-right text-nowrap">
+                                                        <button type="button" wire:click="enregistrerLigne" class="btn btn-sm btn-alt-success" title="Enregistrer la ligne" aria-label="Enregistrer la ligne">
+                                                            <i class="fa fa-check"></i>
+                                                        </button>
+                                                        <button type="button" wire:click="annulerEdition" class="btn btn-sm btn-light" title="Annuler la modification" aria-label="Annuler la modification">
+                                                            <i class="fa fa-undo"></i>
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                            @else
                                             <tr wire:key="ligne-{{ $ligne->id }}">
                                                 <td>{{ $ligne->designation }}</td>
                                                 <td class="text-right">{{ $qte($ligne->quantite) }}</td>
                                                 <td class="text-right">{{ $fcfa($ligne->prix_unitaire) }}</td>
                                                 <td class="text-right font-w600">{{ $fcfa($ligne->montant) }}</td>
                                                 @if ($brouillon && $peutFacturer)
-                                                    <td class="text-right">
+                                                    <td class="text-right text-nowrap">
+                                                        <button type="button" wire:click="editerLigne({{ $ligne->id }})" class="btn btn-sm btn-light" title="Modifier la ligne" aria-label="Modifier la ligne {{ $ligne->designation }}">
+                                                            <i class="fa fa-pencil-alt"></i>
+                                                        </button>
                                                         <button type="button" wire:click="supprimerLigne({{ $ligne->id }})" class="btn btn-sm btn-light" title="Supprimer la ligne" aria-label="Supprimer la ligne {{ $ligne->designation }}">
                                                             <i class="fa fa-times"></i>
                                                         </button>
                                                     </td>
                                                 @endif
                                             </tr>
+                                            @endif
                                         @empty
                                             <tr>
                                                 <td colspan="5" class="text-center text-muted py-3">Aucune ligne : ajoutez les prestations facturées.</td>
