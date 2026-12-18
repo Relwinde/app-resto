@@ -43,6 +43,18 @@
         }
         /* Mode caisse : moins de marge en haut du contenu. */
         #page-container.mode-caisse #main-container > .content { padding-top: .75rem; }
+        /* Mode caisse sur grand écran : la page ne défile pas, le contenu occupe la hauteur entre le header
+           et le footer fixes (déjà réservés par les paddings de #main-container) ; seules les zones internes défilent. */
+        @media (min-width: 992px) {
+            #page-container.mode-caisse #main-container {
+                height: 100vh; height: 100dvh; min-height: 0;
+                display: flex; flex-direction: column; overflow: hidden;
+            }
+            #page-container.mode-caisse #main-container > .content {
+                flex: 1 1 auto; min-height: 0; padding-bottom: .75rem;
+                display: flex; flex-direction: column;
+            }
+        }
     </style>
 
     @livewireStyles

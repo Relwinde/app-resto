@@ -82,17 +82,40 @@
         /* Sélecteur à deux classes pour l'emporter sur Bootstrap (.btn .badge { position: relative }). */
         .caisse-tuile .caisse-tuile-qte { position: absolute; top: -.45rem; right: -.45rem; min-width: 1.6rem; font-size: .8rem; z-index: 1; }
 
-        /* Panier : reste visible sous le header fixe ; « Voir le panier » s'y arrête sous le header. */
+        /* Panier (téléphone / tablette) : « Voir le panier » s'y arrête sous le header fixe. */
         #panier-caisse { scroll-margin-top: 5rem; }
-        @media (min-width: 992px) {
-            #panier-caisse { position: sticky; top: 5rem; }
-        }
 
         /* Panier : boutons − / + / × carrés de 44 px, liste à la hauteur de l'écran. */
         .caisse-panier-liste { max-height: 45vh; overflow-y: auto; }
         .caisse-panier-liste td { padding-top: .5rem; padding-bottom: .5rem; }
         .caisse-tactile .btn-carre { width: 44px; height: 44px; min-height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
         .caisse-quantite { min-width: 52px; font-size: 1.1rem; font-weight: 700; }
+
+        /* Grand écran : la fenêtre de caisse ne défile pas (hauteur fixée par le layout en mode caisse).
+           Seules défilent la grille de produits, la liste des commandes et les articles du panier ;
+           barre de caisse, onglets, recherche, catégories, filtres, total et boutons restent visibles. */
+        @media (min-width: 992px) {
+            .caisse-tactile { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+            .caisse-tactile > *,
+            .caisse-tactile .caisse-colonne > *,
+            .caisse-tactile .caisse-panel > *,
+            .caisse-tactile .caisse-panel-contenu > * { flex-shrink: 0; }
+            .caisse-tactile .caisse-zone { flex: 1 1 auto; min-height: 0; flex-wrap: nowrap; }
+            .caisse-tactile .caisse-colonne { display: flex; flex-direction: column; min-height: 0; }
+            .caisse-tactile .caisse-panel,
+            .caisse-tactile .caisse-panel-contenu { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; margin-bottom: 0; }
+            /* Zones défilantes : un peu de marge pour ne pas rogner les badges de quantité des tuiles ;
+               overscroll-behavior évite qu'un défilement au doigt arrivé au bout ne « tire » la page. */
+            .caisse-tactile .caisse-defile {
+                flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden;
+                overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+                padding: .5rem .5rem 0; margin: -.5rem -.5rem 0;
+            }
+            .caisse-tactile .caisse-commandes { align-content: start; }
+            .caisse-tactile .caisse-panier-liste {
+                flex: 0 1 auto; min-height: 0; max-height: none; overscroll-behavior: contain;
+            }
+        }
 
         /* Panneau de saisie de quantité (pavé numérique). */
         .caisse-pave-fond { position: fixed; inset: 0; z-index: 1050; background: rgba(0, 0, 0, .45); display: flex; align-items: center; justify-content: center; padding: 1rem; }
@@ -186,10 +209,10 @@
         </div>
     @endif
 
-    <div class="row">
+    <div class="row caisse-zone">
 
         {{-- Colonne gauche --}}
-        <div class="col-lg-8 col-xl-9">
+        <div class="col-lg-8 col-xl-9 caisse-colonne">
 
             {{-- Onglets --}}
             <ul class="nav nav-tabs nav-tabs-block mb-0" style="border-bottom: none;">
@@ -221,7 +244,7 @@
             {{-- Panel : Commandes en cours --}}
             @can('Voir Activité Caisse')
             @if ($vue === 'commandes')
-            <div wire:poll.10s class="pt-3">
+            <div wire:poll.10s class="pt-3 caisse-panel">
                 @if ($commandes->isEmpty())
                     <div class="block block-rounded">
                         <div class="block-content py-5 text-center text-muted">
@@ -256,6 +279,7 @@
                             <div class="block-content py-4 text-center text-muted">Aucune commande avec ce statut.</div>
                         </div>
                     @else
+                    <div class="caisse-defile">
                     <div class="caisse-commandes mb-4">
                         @foreach ($commandesAffichees as $commande)
                             @php
@@ -401,6 +425,7 @@
                             </div>
                         @endforeach
                     </div>
+                    </div>
                     @endif
                 @endif
             </div>
@@ -410,8 +435,8 @@
             {{-- Panel : Nouvelle commande (catalogue produits) --}}
             @can('Enregistrer Commande')
             @if ($vue === 'produits')
-            <div class="block block-rounded mt-0" style="border-top-left-radius: 0;">
-                <div class="block-content pb-2">
+            <div class="block block-rounded mt-0 caisse-panel" style="border-top-left-radius: 0;">
+                <div class="block-content pb-2 caisse-panel-contenu">
 
                     {{-- Recherche : × pour effacer au doigt. Avec un clavier physique, Entrée ajoute le produit
                          s'il est seul à correspondre et Échap efface. Le curseur ne s'y place seul qu'avec une souris
@@ -450,6 +475,7 @@
                         @endforeach
                     </div>
 
+                    <div class="caisse-defile">
                     <div class="row row-deck">
                         @forelse ($produits as $produit)
                             @php
@@ -487,6 +513,7 @@
                             <div class="col-12 text-center text-muted py-4">Aucun produit trouvé.</div>
                         @endforelse
                     </div>
+                    </div>
                 </div>
             </div>
             @endif
@@ -495,8 +522,8 @@
         </div>
 
         {{-- Colonne droite : Panier (toujours visible) --}}
-        <div class="col-lg-4 col-xl-3">
-            <div class="block block-rounded" id="panier-caisse">
+        <div class="col-lg-4 col-xl-3 caisse-colonne">
+            <div class="block block-rounded caisse-panel" id="panier-caisse">
                 <div class="block-header block-header-default">
                     <h3 class="block-title">
                         <i class="fa fa-shopping-cart mr-2"></i> Panier
@@ -513,7 +540,7 @@
                         </div>
                     @endif
                 </div>
-                <div class="block-content">
+                <div class="block-content caisse-panel-contenu">
 
                     <div class="row mb-3">
                         <div class="col-6">
@@ -618,8 +645,8 @@
 
     </div>
 
-    {{-- Pavé numérique de la quantité. Placé hors du panier : le panier « collant » (position: sticky)
-         forme son propre plan d'affichage, et le pavé y passerait sous les tuiles et leurs badges. --}}
+    {{-- Pavé numérique de la quantité. Placé hors du panier, à la racine de la vue, pour passer
+         au-dessus de tout l'écran de caisse (tuiles et badges compris). --}}
     <div class="caisse-pave-fond" x-show="pave" x-cloak x-transition.opacity
         @click.self="pave = null" @keydown.escape.window="pave = null">
         <div class="caisse-pave-panneau" x-show="pave">
