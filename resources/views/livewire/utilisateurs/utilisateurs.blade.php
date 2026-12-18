@@ -34,13 +34,15 @@
                     </div>
                 </div>
 
-                <div class="table-responsive">
+                {{-- Rafraîchie chaque minute pour tenir à jour « En ligne » / dernière activité. --}}
+                <div class="table-responsive" wire:poll.60s>
                     <table class="table table-hover table-vcenter font-size-sm">
                         <thead>
                             <tr>
                                 <th>Nom</th>
                                 <th>Email</th>
                                 <th>Rôle(s)</th>
+                                <th>Dernière activité</th>
                                 <th>Créé le</th>
                                 <th class="text-center">Actions</th>
                             </tr>
@@ -56,6 +58,18 @@
                                         @endforeach
                                         @if ($utilisateur->roles->isEmpty())
                                             <span class="text-muted">—</span>
+                                        @endif
+                                    </td>
+                                    <td class="text-nowrap">
+                                        {{-- Soi-même : forcément en ligne (l'activité de cette requête n'est notée qu'après l'affichage). --}}
+                                        @if ($utilisateur->id === auth()->id() || $utilisateur->estEnLigne())
+                                            <span class="badge badge-success"><i class="fa fa-circle mr-1"></i>En ligne</span>
+                                        @elseif ($utilisateur->derniere_activite_at)
+                                            <span title="{{ $utilisateur->derniere_activite_at->format('d/m/Y H:i') }}">
+                                                {{ $utilisateur->derniere_activite_at->locale('fr')->diffForHumans() }}
+                                            </span>
+                                        @else
+                                            <span class="text-muted">Jamais</span>
                                         @endif
                                     </td>
                                     <td>{{ $utilisateur->created_at->format('d/m/Y') }}</td>
@@ -85,7 +99,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="5" class="text-center text-muted py-4">Aucun utilisateur trouvé.</td>
+                                    <td colspan="6" class="text-center text-muted py-4">Aucun utilisateur trouvé.</td>
                                 </tr>
                             @endforelse
                         </tbody>

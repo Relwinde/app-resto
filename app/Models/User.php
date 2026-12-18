@@ -42,6 +42,16 @@ class User extends Authenticatable
      */
     protected $casts = [
         'email_verified_at' => 'datetime',
-        'dashboard_layout'  => 'array',
+        'dashboard_layout'     => 'array',
+        'derniere_activite_at' => 'datetime',
     ];
+
+    /** Actif depuis moins de ce délai : affiché « En ligne ». */
+    public const EN_LIGNE_MINUTES = 5;
+
+    public function estEnLigne(): bool
+    {
+        return $this->derniere_activite_at !== null
+            && $this->derniere_activite_at->gte(now()->subMinutes(self::EN_LIGNE_MINUTES));
+    }
 }
